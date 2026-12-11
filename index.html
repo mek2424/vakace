@@ -936,10 +936,9 @@ function updateOverview() {
     else if(du>=0 && du<=cfg.alertDaysBefore)
       alerts.push({cls:du<=14?'al-r':'al-o',msg:`🔄 Přenesená dovolená — zbývá vyčerpat ${fmtD(C.carriedAtRiskH/C.hpd)} d (${fmtD(C.carriedAtRiskH)} h), Fáze ${i+1} expiruje ${fmtDate(dl)} (za ${du} dní).`});
   });
-  hoursForecast().forEach(h=>{
-    if(h.end!==undefined && Math.round(h.end*100)<0)
-      alerts.push({cls:'al-r',msg:`⏱️ Hodiny: k ${h.deadline} ${h.year} bude chybět ${fmtD(-Math.round(h.end*100)/100)} h`});
-  });
+  { const h=hoursForecast()[0];   // jen nejbližší termín (aktuální pololetí)
+    if(h && h.end!==undefined && Math.round(h.end*100)<0)
+      alerts.push({cls:'al-r',msg:`⏱️ Hodiny: k ${h.deadline} ${h.year} bude chybět ${fmtD(-Math.round(h.end*100)/100)} h`}); }
   document.getElementById('alerts-wrap').innerHTML=alerts.map(a=>`<div class="al ${a.cls}">${a.msg}</div>`).join('');
   updateHours();
   updateBackupChip();

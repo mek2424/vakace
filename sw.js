@@ -1,6 +1,6 @@
 // Vakace — service worker: aplikace funguje i bez internetu.
 // Při každé změně souborů zvyš VERZE, jinak telefon drží starou verzi.
-const VERZE = 'vakace-v11';
+const VERZE = 'vakace-v12';
 const SOUBORY = [
   './',
   './index.html',
