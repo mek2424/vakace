@@ -185,6 +185,16 @@ body::before{
 .cd.sick{background:rgba(255,170,48,.22);color:#ffd08a;border:1.5px solid rgba(255,170,48,.55);font-weight:800;}
 .cd.weekend{color:rgba(150,100,100,.6);}
 .cd.holiday{color:rgba(255,80,80,.5);}
+.cd.shiftable{cursor:pointer;}
+.cd.shift{background:rgba(197,140,255,.30);color:#fff;border:1.5px solid #c58cff;font-weight:800;flex-direction:column;line-height:1.05;}
+.cd.shift small{font-size:9px;font-weight:900;color:#e6d0ff;}
+.h-m.fc{background:transparent;border:1px dashed rgba(255,255,255,.16);}
+.h-yr{font-size:10px;font-weight:900;color:var(--text3);margin-top:8px;}
+.h-dl b{font-family:'Comfortaa',cursive;font-size:11px;}
+.h-dl.neg b{color:var(--red);}
+.h-dl.pos b{color:var(--green);}
+.h-why{margin-top:10px;font-size:12px;font-weight:700;color:var(--text2);line-height:1.6;}
+.h-why b{color:var(--text);}
 .hday-dot{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:var(--red);}
 
 .cal-info{margin:14px 16px 0;padding:12px 14px;border-radius:14px;background:rgba(0,200,240,.07);border:1px solid rgba(0,200,240,.18);}
@@ -398,7 +408,7 @@ body::before{
       • <strong style="color:#a0c0ff">Naplánováno</strong> — klepneš na den <strong>v budoucnosti</strong><br>
       • <strong style="color:var(--orange)">Nemoc</strong> — klepneš podruhé<br>
       Třetí klepnutí označení odstraní.<br>
-      Víkendy a státní svátky jsou automaticky přeskočeny.
+      Víkend nebo svátek: klepnutím zadáš <strong style="color:#c58cff">mimořádnou směnu</strong> a její hodiny.
     </div>
   </div>
   <div class="cal-leg">
@@ -406,6 +416,7 @@ body::before{
     <div class="cl"><div class="cl-b" style="background:rgba(80,130,220,.22);border:1.5px solid rgba(80,130,220,.45)"></div>Naplánováno</div>
     <div class="cl"><div class="cl-b" style="background:rgba(255,170,48,.22);border:1.5px solid rgba(255,170,48,.55)"></div>Nemoc</div>
     <div class="cl"><div class="cl-b" style="border:2px solid var(--aqua);background:transparent"></div>Dnes</div>
+    <div class="cl"><div class="cl-b" style="background:rgba(197,140,255,.30);border:1.5px solid #c58cff"></div>Směna</div>
     <div class="cl" style="color:rgba(255,80,80,.7)">● Státní svátek</div>
   </div>
 </div>
@@ -423,8 +434,8 @@ body::before{
   </div>
   <div class="h-strip glass">
     <div class="h-res-lbl">Převod na konci měsíce</div>
-    <div class="h-half" id="h-half1"></div>
-    <div class="h-half" id="h-half2"></div>
+    <div id="h-halves"></div>
+    <div class="h-why" id="h-why"></div>
   </div>
   <div class="ssec">
     <div class="s-card glass">
@@ -564,7 +575,7 @@ const DB = {
 
 // ── Záloha do souboru ─────────────────────────────────────────────────────
 // backup = {savedAt, changedAt} (ISO). Změna dat → changedAt; uložení souboru → savedAt.
-const DATA_KEYS = ['entries','cfg','sickDays','hours','hoursLog'];
+const DATA_KEYS = ['entries','cfg','sickDays','hours','hoursLog','shifts'];
 const BACKUP_WARN_DAYS = 7;
 let backup = {savedAt:null, changedAt:null};
 function markChanged(){
@@ -625,7 +636,7 @@ function stableJson(v){
   if(v && typeof v==='object') return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stableJson(v[k])).join(',')+'}';
   return JSON.stringify(v);
 }
-function currentData(){ return {entries, cfg, sickDays, hours, hoursLog}; }
+function currentData(){ return {entries, cfg, sickDays, hours, hoursLog, shifts}; }
 function hasLocalData(){ return Object.keys(entries).length>0; }
 function fmtStamp(iso){ const d=new Date(iso); return d.toLocaleDateString('cs-CZ')+' '+d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}); }
 
@@ -741,6 +752,7 @@ function czechHolidays(y) {
     `${y}-05-08`,
     `${y}-07-05`,
     `${y}-07-06`,
+    `${y}-09-28`,
     `${y}-10-28`,
     `${y}-11-17`,
     `${y}-12-24`,
@@ -924,6 +936,10 @@ function updateOverview() {
     else if(du>=0 && du<=cfg.alertDaysBefore)
       alerts.push({cls:du<=14?'al-r':'al-o',msg:`🔄 Přenesená dovolená — zbývá vyčerpat ${fmtD(C.carriedAtRiskH/C.hpd)} d (${fmtD(C.carriedAtRiskH)} h), Fáze ${i+1} expiruje ${fmtDate(dl)} (za ${du} dní).`});
   });
+  hoursForecast().forEach(h=>{
+    if(h.end!==undefined && Math.round(h.end*100)<0)
+      alerts.push({cls:'al-r',msg:`⏱️ Hodiny: k ${h.deadline} ${h.year} bude chybět ${fmtD(-Math.round(h.end*100)/100)} h`});
+  });
   document.getElementById('alerts-wrap').innerHTML=alerts.map(a=>`<div class="al ${a.cls}">${a.msg}</div>`).join('');
   updateHours();
   updateBackupChip();
@@ -958,15 +974,20 @@ function renderCal() {
     let cls='cd';
     if(work) cls+=' work';
     if(d===td) cls+=' today';
+    const sh  =!work && shifts[d];
     if     (ent==='taken')   cls+=' taken';
     else if(ent==='planned') cls+=' planned';
     else if(ent==='sick')    cls+=' sick';
+    else if(sh)  cls+=' shift';
     else if(hol) cls+=' holiday';
     else if(we)  cls+=' weekend';
+    if(!work) cls+=' shiftable';
     el.className=cls;
     el.textContent=day;
-    if(hol&&!ent){ const dot=document.createElement('div');dot.className='hday-dot';el.appendChild(dot); }
+    if(sh){ const sm=document.createElement('small'); sm.textContent=fmtD(sh)+' h'; el.appendChild(sm); }
+    if(hol&&!ent&&!sh){ const dot=document.createElement('div');dot.className='hday-dot';el.appendChild(dot); }
     if(work) el.addEventListener('click',()=>toggleDay(d));
+    else     el.addEventListener('click',()=>editShift(d));
     grid.appendChild(el);
   }
 }
@@ -1079,6 +1100,7 @@ async function applyData(data){
   if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
   if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
   if(data.hoursLog){hoursLog=data.hoursLog;await DB.set('hoursLog',hoursLog);}
+  if(data.shifts){shifts=data.shifts;await DB.set('shifts',shifts);}
   if(data.hours){hours=rollHours(data.hours);await DB.set('hours',hours);await DB.set('hoursLog',hoursLog);loadHoursUI();}
   calY=cfg.year; updateOverview();renderCal();
 }
@@ -1124,7 +1146,7 @@ function importFromClipboard(){
 }
 async function clearAll(){
   if(!confirm('Opravdu smazat všechna data?'))return;
-  entries={};sickDays=0;hoursLog={};hours=rollHours(null);await DB.del('hoursLog');
+  entries={};sickDays=0;hoursLog={};shifts={};hours=rollHours(null);await DB.del('hoursLog');await DB.del('shifts');
   await DB.del('entries');await DB.del('sickDays');await DB.del('hours');loadHoursUI();
   updateOverview();renderCal();toast('🗑️ Data smazána');
 }
@@ -1132,7 +1154,8 @@ async function clearAll(){
 // ── Hodiny (výkaz zaměstnavatele, jen aktuální měsíc) ─────────────────────
 // převod do příštího = převod z minula + odpracováno + dovolená (z kalendáře) + nemoc − fond
 let hours = null;
-let hoursLog = {};   // {'RRRR-MM': převod na konci měsíce} — ukládá se při přechodu na nový měsíc
+let hoursLog = {};
+let shifts = {};     // mimořádné směny o víkendech a svátcích: {'RRRR-MM-DD': hodiny}   // {'RRRR-MM': převod na konci měsíce} — ukládá se při přechodu na nový měsíc
 const MONTHS_SHORT = ['Led','Úno','Bře','Dub','Kvě','Čer','Čvc','Srp','Zář','Říj','Lis','Pro'];
 const HOURS_DEADLINE_MONTHS = ['06','12'];   // vyrovnání 30. 6. a 31. 12.; další měsíc začíná od nuly
 function curMonth(){ return todayStr().slice(0,7); }
@@ -1178,7 +1201,7 @@ function updateHours(){
   document.getElementById('h-sick-h').textContent='('+fmtD(C.sickH)+' h)';
   document.getElementById('h-sum').textContent='Celkem '+fmtH(C.sum)+' h';
   document.getElementById('h-fond-sum').textContent='Fond '+fmtH(parseH(hours.fond))+' h';
-  renderHoursStrip(C);
+  renderHoursStrip();
   const box=document.getElementById('h-res');
   box.classList.remove('ok','bad');
   if(!C.hasFond){
@@ -1191,19 +1214,92 @@ function updateHours(){
   document.getElementById('h-res-num').textContent=(ok&&C.res>=0.005?'+':'')+fmtH(ok?Math.max(0,C.res):C.res)+' h';
   document.getElementById('h-res-sub').textContent=ok?'✓ v pořádku':'chybí ti '+fmtH(-C.res)+' h';
 }
-function renderHoursStrip(C){
-  const [y,mm]=hours.month.split('-'), cur=parseInt(mm)-1;
-  const hist={};
-  for(const [k,v] of Object.entries(hoursLog)) if(k.startsWith(y+'-')) hist[parseInt(k.slice(5))-1]=v;
-  // minulý měsíc známe i z „převodu z minula“ (když ještě není v historii)
-  if(cur>0 && hist[cur-1]===undefined && String(hours.prev??'').trim()!=='' && !HOURS_DEADLINE_MONTHS.includes(String(cur).padStart(2,'0'))) hist[cur-1]=parseH(hours.prev);
-  if(C.hasFond) hist[cur]=C.res;
-  const sign=v=>Math.round(v*100)>=0;
-  const cell=i=>{ const v=hist[i];
-    return `<div class="h-m ${v===undefined?'':sign(v)?'pos':'neg'}${i===cur?' cur':''}"><div class="mn">${MONTHS_SHORT[i]}</div><div class="mv">${v===undefined?'—':(v>=0.005?'+':'')+fmtH(v)}</div></div>`; };
-  const dl=(t,i)=>{ const v=hist[i]; return `<div class="h-dl"><span>${v===undefined?'⏳':sign(v)?'✅':'⚠️'}</span>${t}</div>`; };
-  document.getElementById('h-half1').innerHTML=[0,1,2,3,4,5].map(cell).join('')+dl('30. 6.',5);
-  document.getElementById('h-half2').innerHTML=[6,7,8,9,10,11].map(cell).join('')+dl('31. 12.',11);
+// ── Předpověď převodu do termínů (30. 6., 31. 12.) ───────────────────────
+// Fond = všechny všední dny vč. svátků × h/den → každý svátek ve všední den ubere h/den,
+// mimořádná směna (víkend/svátek) přidá své hodiny. Ostatní pracovní dny = odpracované celé.
+function monthDelta(ym, fromDay){   // fromDay: počítat jen dny > fromDay (aktuální měsíc)
+  const [y,m]=ym.split('-').map(Number), days=new Date(y,m,0).getDate(), hpd=cfg.hoursPerDay||8;
+  const hol=[]; let sh=0;
+  for(let d=1; d<=days; d++){
+    if(fromDay && d<=fromDay) continue;
+    const s=ds(y,m-1,d);
+    if(getHolidays(y).has(s) && !isWE(s)) hol.push(s);
+    if(shifts[s]) sh+=shifts[s];
+  }
+  return {delta: sh-hol.length*hpd, hol, sh};
+}
+function hoursForecast(){
+  if(!hours) return [];
+  const C=computeHours(hours), cur=hours.month, [cy,cm]=cur.split('-').map(Number);
+  const today=parseInt(todayStr().slice(8));
+  let ym = cy+'-'+(cm<=6?'01':'07'), val=null;
+  const out=[];
+  for(let half=0; half<2; half++){
+    const cells=[], hol=[]; let sh=0;
+    if(half===1) val=0;                              // po termínu se začíná od nuly
+    for(let i=0;i<6;i++, ym=nextMonth(ym)){
+      let v, kind;
+      if(ym<cur){
+        v=hoursLog[ym];
+        if(v===undefined && ym===prevMonthOf(cur) && !HOURS_DEADLINE_MONTHS.includes(ym.slice(5)) && String(hours.prev??'').trim()!=='') v=parseH(hours.prev);
+        kind='past'; if(v!==undefined) val=v;
+      } else if(ym===cur){
+        if(C.hasFond){ const D=monthDelta(ym, today); val=C.res+D.sh; sh+=D.sh; kind='cur'; }   // výkaz už obsahuje svátky → přičíst jen směny, které ještě nebyly
+        else         { const D=monthDelta(ym, 0); val=parseH(hours.prev)+D.delta; hol.push(...D.hol); sh+=D.sh; kind='cur fc'; }
+        v=val;
+      } else {
+        const D=monthDelta(ym, 0); val=(val??0)+D.delta; hol.push(...D.hol); sh+=D.sh; v=val; kind='fc';
+      }
+      cells.push({ym, v, kind});
+    }
+    const last=cells[5];
+    out.push({cells, end:last.v, year:last.ym.slice(0,4), deadline: last.ym.endsWith('-06')?'30. 6.':'31. 12.', hol, sh});
+  }
+  return out;
+}
+function prevMonthOf(ym){ let [y,m]=ym.split('-').map(Number); m--; if(m<1){m=12;y--;} return y+'-'+String(m).padStart(2,'0'); }
+function renderHoursStrip(){
+  const H=hoursForecast(), sign=v=>Math.round(v*100)>=0;
+  document.getElementById('h-halves').innerHTML=H.map(h=>{
+    const cells=h.cells.map(c=>{ const i=parseInt(c.ym.slice(5))-1, v=c.v;
+      const cls=(v===undefined?'':sign(v)?'pos':'neg')+(c.kind.includes('cur')?' cur':'')+(c.kind.includes('fc')?' fc':'');
+      return `<div class="h-m ${cls}"><div class="mn">${MONTHS_SHORT[i]}</div><div class="mv">${v===undefined?'—':(v>=0.005?'+':'')+fmtH(v)}</div></div>`; }).join('');
+    const e=h.end, st=e===undefined?'':sign(e)?'pos':'neg';
+    return `<div class="h-yr">${h.year}</div><div class="h-half">${cells}<div class="h-dl ${st}"><span>${e===undefined?'⏳':sign(e)?'✅':'⚠️'}</span>${h.deadline}<b>${e===undefined?'':(e>=0.005?'+':'')+fmtH(e)}</b></div></div>`;
+  }).join('');
+  // vysvětlení pro nejbližší termín, kde něco ubírají svátky nebo přidávají směny
+  const t=H.find(h=>h.end!==undefined && Math.round(h.end*100)<0 && (h.hol.length||h.sh)) || H.find(h=>h.hol.length||h.sh);
+  const why=document.getElementById('h-why');
+  if(!t){ why.innerHTML=''; return; }
+  const hpd=cfg.hoursPerDay||8;
+  const hl=t.hol.map(s=>parseInt(s.slice(8))+'. '+parseInt(s.slice(5,7))+'.').join(', ');
+  why.innerHTML=`Do ${t.deadline} ${t.year}: `+
+    (t.hol.length?`svátky ve všední den <b>${t.hol.length} × ${fmtD(hpd)} = −${fmtD(t.hol.length*hpd)} h</b> (${hl})`:'')+
+    (t.hol.length&&t.sh?', ':'')+(t.sh?`směny <b>+${fmtD(t.sh)} h</b>`:'')+'.';
+}
+// Mimořádná směna: okno s počtem hodin
+function editShift(d){
+  const [y,m,day]=d.split('-'), had=shifts[d];
+  const modal=document.createElement('div');
+  modal.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;padding:20px;font-family:Nunito,system-ui,sans-serif';
+  modal.innerHTML=`<div style="width:100%;max-width:420px;background:#0d2a42;border:1px solid rgba(197,140,255,.5);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px">
+    <div style="font-size:17px;font-weight:800;color:#eef6ff">🛠️ Mimořádná směna ${parseInt(day)}. ${parseInt(m)}. ${y}${getHolidays(parseInt(y)).has(d)?' (svátek)':''}</div>
+    <div style="display:flex;align-items:center;gap:10px"><label for="sh-h" style="font-weight:800;color:#9ecce0">Hodin</label>
+      <input id="sh-h" type="text" inputmode="decimal" value="${had?inputH(had):inputH(cfg.hoursPerDay||8)}" style="width:110px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;color:#eef6ff;font:800 18px Nunito,sans-serif;padding:10px;text-align:right"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="sh-ok" style="flex:1;background:linear-gradient(to bottom,#c58cff,#9a5ee0);border:none;border-radius:13px;padding:13px;font-size:15px;font-weight:800;color:#fff">Uložit</button>
+      ${had?'<button id="sh-del" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,60,60,.4);border-radius:13px;padding:13px;font-size:14px;font-weight:800;color:#ff6060">Smazat</button>':''}
+      <button id="sh-x" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:13px;padding:13px;font-size:14px;font-weight:700;color:#9ecce0">Zrušit</button>
+    </div></div>`;
+  document.body.appendChild(modal);
+  const inp=modal.querySelector('#sh-h'); inp.focus(); inp.select();
+  const close=()=>modal.remove();
+  const save=async v=>{ if(v>0) shifts[d]=Math.round(v*100)/100; else delete shifts[d];
+    close(); await DB.set('shifts',shifts); renderCal(); updateOverview(); };
+  modal.querySelector('#sh-ok').onclick=()=>save(parseH(inp.value));
+  if(had) modal.querySelector('#sh-del').onclick=()=>{ if(confirm('Smazat směnu '+parseInt(day)+'. '+parseInt(m)+'.?')) save(0); };
+  modal.querySelector('#sh-x').onclick=close;
+  modal.addEventListener('click',e=>{ if(e.target===modal) close(); });
 }
 async function hoursInput(){
   hours.prev=document.getElementById('h-prev').value;
@@ -1289,8 +1385,9 @@ function checkVacationDay() {
   const savedB = await DB.get('backup');
   if (savedB) backup = savedB;
   else if (await DB.get('entries')) backup = {savedAt:null, changedAt:new Date().toISOString()}; // data z doby před zálohou do souboru
-  const [savedE, savedC, savedS, savedH, savedL] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays'), DB.get('hours'), DB.get('hoursLog')]);
+  const [savedE, savedC, savedS, savedH, savedL, savedSh] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays'), DB.get('hours'), DB.get('hoursLog'), DB.get('shifts')]);
   if (savedL) hoursLog = savedL;
+  if (savedSh) shifts = savedSh;
   if (savedE) entries = savedE;
   if (savedC) cfg = {...cfg, ...savedC};
   if (savedS != null) sickDays = savedS;
