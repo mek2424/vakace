@@ -2,7 +2,7 @@
 
 **ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
 
-Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, `node --check` OK, `<div>` v HTML 141/141). GitHub repo `mek2424/vakace` musí založit Mek (otázka 6A: veřejné) (session smí jen do existujících repozitářů); pak se obě větve pushnou.
+Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, `node --check` OK, `<div>` v HTML 141/141). GitHub: https://github.com/mek2424/vakace (veřejné), obě větve pushnuté. Pages běží z větve `pwa`: https://mek2424.github.io/vakace/ . **Mek potvrdil 11. 12.: PWA na telefonu běží, import dat z APK přes schránku se povedl.** (Session nesmí zakládat repa ani zapínat Pages přes API.)
 
 ---
 
@@ -39,7 +39,7 @@ Mek (Čech, testuje na reálném Androidu, není vývojář, chce návody „po 
 | `icons/` | `icon-180/192/512.png` z `ic_launcher` 192 px (512 je zvětšená, mírně měkčí), `maskable-512.png` = foreground na černé |
 | `fonts/` | Nunito + Comfortaa (variabilní woff2, subsety latin + latin-ext) |
 | `README.md` | návod pro Meka: GitHub Pages, instalace na plochu, přenos dat z APK, aktualizace |
-Hosting: GitHub Pages z kořene větve; zdarma jen u veřejného repa. Ověřeno v Chromiu (Playwright): SW aktivní, 12 souborů v cache, písma lokálně, offline načtení i uložení dne do IndexedDB funguje, žádné chyby konzole, žádné externí požadavky. Na telefonu NEOVĚŘENO.
+Hosting: GitHub Pages z kořene větve; zdarma jen u veřejného repa. Ověřeno v Chromiu (Playwright): SW aktivní, 12 souborů v cache, písma lokálně, offline načtení i uložení dne do IndexedDB funguje, žádné chyby konzole, žádné externí požadavky. Na telefonu ověřeno Mekem.
 Data PWA a APK jsou v telefonu oddělená → přenos přes Export (schránka) → v PWA Nastavení › „📋 Ze schránky“ (otázka 7A: `importFromClipboard()` = okno s `textarea#import-ta`, tlačítko čte `navigator.clipboard.readText()`, jinak ruční vložení; společná `applyImport(text)` i pro soubor). Ověřeno v Chromiu: export → schránka → import v čisté instanci přenese dny i nemoc; neplatný text = „❌ Chyba importu“, okno zůstane. `sw.js` VERZE = `vakace-v2`.
 
 Náhled záložky Hodiny (odpovědi 1A náhled, 2A jen aktuální měsíc): https://claude.ai/artifact/AFYHFwe8nrQaXpe7ZMmaxe — vstupy převod z minula, fond, odpracováno; dovolená z kalendáře (d, h); nemoc ± (d, h); výsledek zeleně/červeně „chybí ti X h“. Čeká na Mekovy komentáře.
@@ -101,6 +101,7 @@ Spustit nad `src/index.html`:
 - Na telefonu: Přehled ukáže kruh s dny; Kalendář vybere den; na den `taken` vyskočí popup.
 
 ## Odložené a otevřené
+- **Mekova poznámka „pro příště: lépe vyřešit ukládání dat“.** Dnes data žijí jen v IndexedDB prohlížeče na telefonu (smazání dat webu / odinstalace = ztráta, záloha jen ručním Exportem). Možnosti k probrání: `navigator.storage.persist()` (prohlížeč data nesmaže sám), připomínka zálohy, automatická záloha do cloudu (Google Disk / Firebase, vyžaduje přihlášení). Nejdřív návrh s variantami, nic nestavět bez souhlasu.
 - **Hodiny — schváleno přes náhled (1A, 2A), kód nepsán:** čtvrtá záložka „Hodiny“ hlídající výkaz zaměstnavatele. Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Psát až po připomínkách k náhledu. Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
 - Kontext k Hodinám (Mek: „šéf nás hrotí, abych měl na konci roku v kolonce Převod do příštího období 0 nebo kladné číslo“). Listopad: fond 162,75, odpracováno 152,00, omluvené 7,75, rozdíl −3,00, převod 12,00 → 9,00 (svátek 17. 11. se nezapočetl). Prosinec: fond 178,25 (23 × 7,75), odpracováno 112,00, omluvené 15,50, převod z minula 9,00. Scénář 9.–10. 12. nemoc + 28.–30. 12. dovolená: součet 166,25, rozdíl −12,00, **převod do příštího = −3,00 h**; kdyby systém započetl svátky 24./25. 12. (15,50 h), vyjde +12,50 h. Předpoklad: nemoc se píše jako 7,75 h jako dovolená. Řešení: 3 h navíc (ne přesčas) nebo zjistit u mzdové, proč svátky nezapočítává.
 - **Systémové notifikace** (horní lišta, cca 2× měsíc + připomenutí termínu) nikdy nedoručeny; vyžaduje `@capacitor/local-notifications`. Mek je původně chtěl.
@@ -111,4 +112,4 @@ Spustit nad `src/index.html`:
 - Pole `si-alert` (alertDaysBefore) v UI dál existuje, přestože Mek „Upozornit pod X dní“ nechápal; případně ověřit, zda je ještě viditelné.
 
 ## Kde pokračovat
-Až Mek založí `mek2424/vakace`: `add_repo`, push `main` a `pwa`, Mek zapne Pages a nainstaluje PWA. Pořadí (5A): repo + PWA, pak Hodiny podle komentářů v náhledu.
+PWA hotová a ověřená. Další: Hodiny podle komentářů v náhledu, pak návrh lepšího ukládání dat. Otevřené: sloučit `pwa` do `main` a přepnout Pages na `main`?
