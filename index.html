@@ -114,6 +114,7 @@ body::before{
 .sick-emoji{font-size:18px;}
 .sick-label{font-size:12px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;}
 .sick-sublbl{font-size:11px;color:var(--text2);font-weight:600;}
+.sick-legacy{background:none;border:none;color:var(--text3);font-size:11px;font-weight:700;font-family:'Nunito',sans-serif;cursor:pointer;padding:2px 0;text-decoration:underline;}
 .sick-count{font-family:'Comfortaa',cursive;font-size:22px;font-weight:700;color:var(--orange);min-width:32px;text-align:center;}
 .sbtn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.15);cursor:pointer;font-size:20px;font-weight:900;font-family:'Nunito',sans-serif;display:flex;align-items:center;justify-content:center;transition:all .12s;background:rgba(255,255,255,.08);color:var(--text);}
 .sbtn:active{transform:scale(.84);background:rgba(255,255,255,.16);}
@@ -168,6 +169,7 @@ body::before{
 .cd.taken{background:linear-gradient(145deg,#30d870,#00b8e0);color:#fff;font-weight:800;box-shadow:0 3px 10px rgba(0,180,230,.30);}
 .cd.taken::after{content:'';position:absolute;top:2px;left:3px;right:3px;height:44%;background:rgba(255,255,255,.28);border-radius:9px;pointer-events:none;}
 .cd.planned{background:rgba(80,130,220,.22);color:#a0c0ff;border:1.5px solid rgba(80,130,220,.45);font-weight:800;}
+.cd.sick{background:rgba(255,170,48,.22);color:#ffd08a;border:1.5px solid rgba(255,170,48,.55);font-weight:800;}
 .cd.weekend{color:rgba(150,100,100,.6);}
 .cd.holiday{color:rgba(255,80,80,.5);}
 .hday-dot{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:var(--red);}
@@ -300,13 +302,10 @@ body::before{
       <div>
         <div class="sick-label">Sick days</div>
         <div class="sick-sublbl">dní nemoci letos</div>
+        <button class="sick-legacy" id="sick-legacy" style="display:none" onclick="clearLegacySick()"></button>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <button class="sbtn" onclick="changeSick(-1)">−</button>
-      <div class="sick-count" id="sick-num">0</div>
-      <button class="sbtn" onclick="changeSick(1)">+</button>
-    </div>
+    <div class="sick-count" id="sick-num">0</div>
   </div>
 
   <div class="prog-wrap">
@@ -360,13 +359,15 @@ body::before{
       Aplikace pozná, co je za den:<br>
       • <strong style="color:var(--green)">Čerpáno</strong> — klepneš na den <strong>dnes nebo v minulosti</strong><br>
       • <strong style="color:#a0c0ff">Naplánováno</strong> — klepneš na den <strong>v budoucnosti</strong><br>
-      Klepnutí znovu označení odstraní.<br>
+      • <strong style="color:var(--orange)">Nemoc</strong> — klepneš podruhé<br>
+      Třetí klepnutí označení odstraní.<br>
       Víkendy a státní svátky jsou automaticky přeskočeny.
     </div>
   </div>
   <div class="cal-leg">
     <div class="cl"><div class="cl-b" style="background:linear-gradient(145deg,#30d870,#00b8e0)"></div>Čerpáno</div>
     <div class="cl"><div class="cl-b" style="background:rgba(80,130,220,.22);border:1.5px solid rgba(80,130,220,.45)"></div>Naplánováno</div>
+    <div class="cl"><div class="cl-b" style="background:rgba(255,170,48,.22);border:1.5px solid rgba(255,170,48,.55)"></div>Nemoc</div>
     <div class="cl"><div class="cl-b" style="border:2px solid var(--aqua);background:transparent"></div>Dnes</div>
     <div class="cl" style="color:rgba(255,80,80,.7)">● Státní svátek</div>
   </div>
@@ -398,11 +399,7 @@ body::before{
       </div>
       <div class="h-row">
         <div class="h-lbl"><span style="font-size:18px">🤒</span>Nemoc</div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button class="sbtn" aria-label="Ubrat den nemoci" onclick="changeHoursSick(-1)">−</button>
-          <div style="min-width:44px"><div class="h-val" id="h-sick" style="color:var(--orange)">0 d</div><div class="h-valh" id="h-sick-h">(0 h)</div></div>
-          <button class="sbtn" aria-label="Přidat den nemoci" onclick="changeHoursSick(1)">+</button>
-        </div>
+        <div><div class="h-val" id="h-sick" style="color:var(--orange)">0 d</div><div class="h-valh" id="h-sick-h">(0 h)</div></div>
       </div>
     </div>
   </div>
@@ -657,7 +654,11 @@ function updateOverview() {
     cd.innerHTML=lines.join('<br>');
   } else { cw.style.display='none'; }
 
-  document.getElementById('sick-num').textContent = sickDays;
+  const calSick=Object.entries(entries).filter(([d,v])=>d.startsWith(String(cfg.year))&&v==='sick').length;
+  document.getElementById('sick-num').textContent = calSick + sickDays;
+  const lg=document.getElementById('sick-legacy');
+  if(sickDays>0){ lg.textContent=`z toho ${sickDays} bez data ✕`; lg.style.display=''; }
+  else lg.style.display='none';
 
   // Progress
   const tp =C.grandD>0?Math.min(100,C.takenD/C.grandD*100):0;
@@ -717,6 +718,7 @@ function renderCal() {
     if(d===td) cls+=' today';
     if     (ent==='taken')   cls+=' taken';
     else if(ent==='planned') cls+=' planned';
+    else if(ent==='sick')    cls+=' sick';
     else if(hol) cls+=' holiday';
     else if(we)  cls+=' weekend';
     el.className=cls;
@@ -736,8 +738,10 @@ function chMon(dir){
 
 async function toggleDay(d){
   const past=d<=todayStr();
-  if(!entries[d]) entries[d]=past?'taken':'planned';
-  else            delete entries[d];
+  // nic → dovolená (čerpáno/plánováno) → nemoc → nic
+  if(!entries[d])               entries[d]=past?'taken':'planned';
+  else if(entries[d]!=='sick')  entries[d]='sick';
+  else                          delete entries[d];
   await DB.set('entries',entries);
   renderCal(); updateOverview();
 }
@@ -748,10 +752,12 @@ async function saveFromCal(){
 }
 
 // ── Sick days ──────────────────────────────────────────────────────────────
-async function changeSick(delta){
-  sickDays=Math.max(0,sickDays+delta);
+// Dny nemoci se značí v kalendáři. sickDays = starší počet zadaný bez data (dřív tlačítky ±).
+async function clearLegacySick(){
+  if(!confirm(`Smazat ${sickDays} dní nemoci zadaných dřív bez data? Dny označené v kalendáři zůstanou.`))return;
+  sickDays=0;
   await DB.set('sickDays',sickDays);
-  document.getElementById('sick-num').textContent=sickDays;
+  updateOverview();
 }
 
 // ── Settings UI ────────────────────────────────────────────────────────────
@@ -884,17 +890,18 @@ function inputH(n){ return fmtD(Math.round(n*100)/100); }
 function computeHours(h){
   const hpd=cfg.hoursPerDay||8;
   const vacD=Object.entries(entries).filter(([d,v])=>d.startsWith(h.month)&&(v==='taken'||v==='planned')).length;
-  const vacH=vacD*hpd, sickH=(h.sick||0)*hpd;
+  const sickD=Object.entries(entries).filter(([d,v])=>d.startsWith(h.month)&&v==='sick').length;
+  const vacH=vacD*hpd, sickH=sickD*hpd;
   const sum=parseH(h.prev)+parseH(h.work)+vacH+sickH;
-  return { vacD, vacH, sickH, sum, res: sum-parseH(h.fond), hasFond: String(h.fond??'').trim()!=='' };
+  return { vacD, sickD, vacH, sickH, sum, res: sum-parseH(h.fond), hasFond: String(h.fond??'').trim()!=='' };
 }
 // Nový měsíc: výsledek minulého měsíce se stane „převodem z minula“, ostatní se vynuluje
 function rollHours(h){
   const m=curMonth();
-  if(!h||!h.month) return {month:m, prev:'', fond:'', work:'', sick:0};
+  if(!h||!h.month) return {month:m, prev:'', fond:'', work:''};
   if(h.month===m) return h;
   const C=computeHours(h);
-  return {month:m, prev:C.hasFond?inputH(C.res):(h.prev||''), fond:'', work:'', sick:0};
+  return {month:m, prev:C.hasFond?inputH(C.res):(h.prev||''), fond:'', work:''};
 }
 function loadHoursUI(){
   if(!hours) return;
@@ -910,7 +917,7 @@ function updateHours(){
   const C=computeHours(hours);
   document.getElementById('h-vac').textContent=fmtD(C.vacD)+' d';
   document.getElementById('h-vac-h').textContent='('+fmtD(C.vacH)+' h)';
-  document.getElementById('h-sick').textContent=fmtD(hours.sick||0)+' d';
+  document.getElementById('h-sick').textContent=fmtD(C.sickD)+' d';
   document.getElementById('h-sick-h').textContent='('+fmtD(C.sickH)+' h)';
   document.getElementById('h-sum').textContent='Celkem '+fmtH(C.sum)+' h';
   document.getElementById('h-fond-sum').textContent='Fond '+fmtH(parseH(hours.fond))+' h';
@@ -930,11 +937,6 @@ async function hoursInput(){
   hours.prev=document.getElementById('h-prev').value;
   hours.fond=document.getElementById('h-fond').value;
   hours.work=document.getElementById('h-work').value;
-  updateHours();
-  await DB.set('hours',hours);
-}
-async function changeHoursSick(delta){
-  hours.sick=Math.max(0,(hours.sick||0)+delta);
   updateHours();
   await DB.set('hours',hours);
 }
