@@ -418,6 +418,7 @@ body::before{
   <div class="action-row">
     <button class="act-btn" onclick="exportData()">⬇ Export</button>
     <button class="act-btn" onclick="document.getElementById('file-imp').click()">⬆ Import</button>
+    <button class="act-btn" onclick="importFromClipboard()">📋 Ze schránky</button>
     <input type="file" id="file-imp" accept=".json" style="display:none" onchange="importData(event)">
   </div>
   <div class="action-row" style="padding-top:0">
@@ -768,19 +769,47 @@ async function exportData(){
 
   document.getElementById('close-btn').addEventListener('click', ()=> modal.remove());
 }
+async function applyImport(text){
+  try{
+    const data=JSON.parse(text);
+    if(!data||typeof data!=='object'||!(data.entries||data.cfg||data.sickDays!=null)) throw new Error('bad');
+    if(data.entries){entries=data.entries;await DB.set('entries',entries);}
+    if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
+    if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
+    updateOverview();renderCal();toast('⬆️ Import dokončen');
+    return true;
+  }catch{toast('❌ Chyba importu');return false;}
+}
 function importData(ev){
   const file=ev.target.files[0];if(!file)return;
   const r=new FileReader();
-  r.onload=async e=>{
-    try{
-      const data=JSON.parse(e.target.result);
-      if(data.entries){entries=data.entries;await DB.set('entries',entries);}
-      if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
-      if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
-      updateOverview();renderCal();toast('⬆️ Import dokončen');
-    }catch{toast('❌ Chyba importu');}
-  };
+  r.onload=e=>applyImport(e.target.result);
   r.readAsText(file);ev.target.value='';
+}
+// Import ze schránky: okno s polem pro vložení textu zálohy (z Exportu)
+function importFromClipboard(){
+  const modal = document.createElement('div');
+  modal.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.93);display:flex;flex-direction:column;padding:28px 20px;gap:12px;font-family:Nunito,system-ui,sans-serif';
+  modal.innerHTML = `
+    <div style="font-size:18px;font-weight:800;color:#eef6ff">📋 Import ze schránky</div>
+    <textarea id="import-ta" placeholder="Sem vlož text zálohy" style="flex:1;background:#0d2a42;border:1px solid rgba(255,255,255,.18);border-radius:14px;color:#eef6ff;font-size:12px;font-family:monospace;padding:12px;resize:none"></textarea>
+    <button id="paste-btn" style="background:rgba(0,200,240,.10);border:1px solid rgba(0,200,240,.35);border-radius:13px;padding:13px;font-size:14px;font-weight:800;color:#00c8f0;cursor:pointer">📋 Vložit ze schránky</button>
+    <button id="imp-btn" style="background:linear-gradient(to bottom,#00c8f0,#0090c0);border:none;border-radius:13px;padding:15px;font-size:15px;font-weight:800;color:#fff;cursor:pointer">⬆ Importovat</button>
+    <button id="imp-close" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:13px;padding:12px;font-size:14px;font-weight:700;color:#9ecce0;cursor:pointer">Zavřít</button>
+  `;
+  document.body.appendChild(modal);
+  const ta = document.getElementById('import-ta');
+  document.getElementById('paste-btn').addEventListener('click', ()=>{
+    if(!navigator.clipboard||!navigator.clipboard.readText){ ta.focus(); document.getElementById('paste-btn').textContent='⚠️ Podrž prst v poli a dej Vložit'; return; }
+    navigator.clipboard.readText()
+      .then(t=>{ ta.value=t; })
+      .catch(()=>{ ta.focus(); document.getElementById('paste-btn').textContent='⚠️ Podrž prst v poli a dej Vložit'; });
+  });
+  document.getElementById('imp-btn').addEventListener('click', async ()=>{
+    if(!ta.value.trim()) return;
+    if(await applyImport(ta.value)) modal.remove();
+  });
+  document.getElementById('imp-close').addEventListener('click', ()=> modal.remove());
 }
 async function clearAll(){
   if(!confirm('Opravdu smazat všechna data?'))return;

@@ -41,9 +41,9 @@ V repozitáři jsou jen soubory aplikace, tvoje data (dny dovolené) v něm nejs
 Data APK a PWA jsou v telefonu oddělená, samy se nepřenesou.
 
 1. Ve staré APK: **Nastavení → ⬇ Export → 📋 Kopírovat do schránky**.
-2. Text ulož jako soubor `vakace.json` (např. pošli si ho e-mailem jako přílohu a stáhni).
-3. V PWA: **Nastavení → ⬆ Import** → vyber soubor `vakace.json`.
-4. Zkontroluj čísla na Přehledu. Teprve pak starou APK odinstaluj.
+2. Otevři PWA: **Nastavení → 📋 Ze schránky → 📋 Vložit ze schránky → ⬆ Importovat**.
+   Když tlačítko Vložit nefunguje, podrž prst v poli a dej **Vložit**.
+3. Zkontroluj čísla na Přehledu. Teprve pak starou APK odinstaluj.
 
 ## Aktualizace aplikace
 

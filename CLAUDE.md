@@ -2,7 +2,7 @@
 
 **ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
 
-Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, 880 ř., `node --check` OK, `<div>` v HTML 141/141). GitHub repo `mek2424/vakace` musí založit Mek (session smí jen do existujících repozitářů); pak se obě větve pushnou.
+Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, `node --check` OK, `<div>` v HTML 141/141). GitHub repo `mek2424/vakace` musí založit Mek (otázka 6A: veřejné) (session smí jen do existujících repozitářů); pak se obě větve pushnou.
 
 ---
 
@@ -40,7 +40,7 @@ Mek (Čech, testuje na reálném Androidu, není vývojář, chce návody „po 
 | `fonts/` | Nunito + Comfortaa (variabilní woff2, subsety latin + latin-ext) |
 | `README.md` | návod pro Meka: GitHub Pages, instalace na plochu, přenos dat z APK, aktualizace |
 Hosting: GitHub Pages z kořene větve; zdarma jen u veřejného repa. Ověřeno v Chromiu (Playwright): SW aktivní, 12 souborů v cache, písma lokálně, offline načtení i uložení dne do IndexedDB funguje, žádné chyby konzole, žádné externí požadavky. Na telefonu NEOVĚŘENO.
-Data PWA a APK jsou v telefonu oddělená → přenos přes Export (schránka) → soubor .json → Import.
+Data PWA a APK jsou v telefonu oddělená → přenos přes Export (schránka) → v PWA Nastavení › „📋 Ze schránky“ (otázka 7A: `importFromClipboard()` = okno s `textarea#import-ta`, tlačítko čte `navigator.clipboard.readText()`, jinak ruční vložení; společná `applyImport(text)` i pro soubor). Ověřeno v Chromiu: export → schránka → import v čisté instanci přenese dny i nemoc; neplatný text = „❌ Chyba importu“, okno zůstane. `sw.js` VERZE = `vakace-v2`.
 
 Náhled záložky Hodiny (odpovědi 1A náhled, 2A jen aktuální měsíc): https://claude.ai/artifact/AFYHFwe8nrQaXpe7ZMmaxe — vstupy převod z minula, fond, odpracováno; dovolená z kalendáře (d, h); nemoc ± (d, h); výsledek zeleně/červeně „chybí ti X h“. Čeká na Mekovy komentáře.
 
