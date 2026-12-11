@@ -1,8 +1,8 @@
-# Předání session — Vakace: převod na PWA (větev `pwa`), další krok Hodiny (11. 12. 2026)
+# Předání session — Vakace: PWA na GitHub Pages, záložka Hodiny ve větvi `hodiny` (11. 12. 2026)
 
 **ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
 
-Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, `node --check` OK, `<div>` v HTML 141/141). GitHub: https://github.com/mek2424/vakace (veřejné), obě větve pushnuté. Pages běží z větve `pwa`: https://mek2424.github.io/vakace/ . **Mek potvrdil 11. 12.: PWA na telefonu běží, import dat z APK přes schránku se povedl.** (Session nesmí zakládat repa ani zapínat Pages přes API.)
+Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, `node --check` OK, `<div>` v HTML 141/141). GitHub: https://github.com/mek2424/vakace (veřejné), obě větve pushnuté. Pages: https://mek2424.github.io/vakace/ . Otázka 8A: `pwa` sloučena do `main` (fast-forward), Mek má v Pages přepnout větev na `main`. Větev `hodiny` = záložka Hodiny, čeká na „nasaď“ (= sloučit do `main`). **Mek potvrdil 11. 12.: PWA na telefonu běží, import dat z APK přes schránku se povedl.** (Session nesmí zakládat repa ani zapínat Pages přes API.)
 
 ---
 
@@ -102,7 +102,8 @@ Spustit nad `src/index.html`:
 
 ## Odložené a otevřené
 - **Mekova poznámka „pro příště: lépe vyřešit ukládání dat“.** Dnes data žijí jen v IndexedDB prohlížeče na telefonu (smazání dat webu / odinstalace = ztráta, záloha jen ručním Exportem). Možnosti k probrání: `navigator.storage.persist()` (prohlížeč data nesmaže sám), připomínka zálohy, automatická záloha do cloudu (Google Disk / Firebase, vyžaduje přihlášení). Nejdřív návrh s variantami, nic nestavět bez souhlasu.
-- **Hodiny — schváleno přes náhled (1A, 2A), kód nepsán:** čtvrtá záložka „Hodiny“ hlídající výkaz zaměstnavatele. Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Psát až po připomínkách k náhledu. Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
+- **Hodiny — napsáno ve větvi `hodiny`, NENASAZENO.** Mek náhled schválil („hodiny jsou ok“). Kód: obrazovka `sc-hours`, 4. tab ⏱️ (tabs padding 2px 10px, aby se 4 vešly), funkce `rollHours/computeHours/updateHours/loadHoursUI/hoursInput/changeHoursSick`; IndexedDB klíč `hours` = `{month:'RRRR-MM', prev, fond, work (texty, čárka i tečka), sick (dny v měsíci, NEZÁVISLÉ na ročním chipu nemoci)}`; dovolená = počet `taken`+`planned` v měsíci × hoursPerDay; `updateHours()` volá `updateOverview()`. Nový měsíc: výsledek minulého → `prev`, fond/odpracováno/nemoc na nulu. Export/Import nese i `hours`; Smazat vše maže i `hours`. Bez vyplněného fondu výsledek „—“. `sw.js` VERZE `vakace-v3`. Ověřeno v Chromiu: prosincový scénář (9 + 112 + 5 d dovolené + 2 d nemoci − 178,25, hpd 7,75) = −3 h „chybí ti 3 h“; reload drží data; změna v kalendáři přepočítá; export→import přenese; přechod měsíce funguje; bez chyb konzole.
+- Původní záznam: čtvrtá záložka „Hodiny“ hlídající výkaz zaměstnavatele. Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Psát až po připomínkách k náhledu. Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
 - Kontext k Hodinám (Mek: „šéf nás hrotí, abych měl na konci roku v kolonce Převod do příštího období 0 nebo kladné číslo“). Listopad: fond 162,75, odpracováno 152,00, omluvené 7,75, rozdíl −3,00, převod 12,00 → 9,00 (svátek 17. 11. se nezapočetl). Prosinec: fond 178,25 (23 × 7,75), odpracováno 112,00, omluvené 15,50, převod z minula 9,00. Scénář 9.–10. 12. nemoc + 28.–30. 12. dovolená: součet 166,25, rozdíl −12,00, **převod do příštího = −3,00 h**; kdyby systém započetl svátky 24./25. 12. (15,50 h), vyjde +12,50 h. Předpoklad: nemoc se píše jako 7,75 h jako dovolená. Řešení: 3 h navíc (ne přesčas) nebo zjistit u mzdové, proč svátky nezapočítává.
 - **Systémové notifikace** (horní lišta, cca 2× měsíc + připomenutí termínu) nikdy nedoručeny; vyžaduje `@capacitor/local-notifications`. Mek je původně chtěl.
 - **Export JSON** na telefonu neověřen; správně přes Capacitor Filesystem + Share.
@@ -112,4 +113,4 @@ Spustit nad `src/index.html`:
 - Pole `si-alert` (alertDaysBefore) v UI dál existuje, přestože Mek „Upozornit pod X dní“ nechápal; případně ověřit, zda je ještě viditelné.
 
 ## Kde pokračovat
-PWA hotová a ověřená. Další: Hodiny podle komentářů v náhledu, pak návrh lepšího ukládání dat. Otevřené: sloučit `pwa` do `main` a přepnout Pages na `main`?
+Čeká se na Meka: přepnout Pages na `main`; „nasaď“ pro větev `hodiny` (pak merge do `main`, Mek ověří na telefonu). Potom návrh lepšího ukládání dat (otázka s variantami).

@@ -64,7 +64,7 @@ body::before{
   display:flex;align-items:flex-start;justify-content:space-around;
   padding-top:10px;padding-bottom:env(safe-area-inset-bottom,0px);z-index:100;
 }
-.tab{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:2px 22px;transition:all .2s;}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:2px 10px;transition:all .2s;}
 .tab .ti{font-size:22px;transition:transform .2s;line-height:1.2;}
 .tab .tl{font-size:10px;font-weight:800;letter-spacing:.4px;color:var(--text3);text-transform:uppercase;transition:color .15s;}
 .tab.active .tl{color:var(--aqua);}
@@ -179,6 +179,22 @@ body::before{
 .cal-leg{padding:10px 16px 6px;display:flex;flex-wrap:wrap;gap:8px;}
 .cl{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text2);font-weight:600;}
 .cl-b{width:14px;height:14px;border-radius:5px;flex-shrink:0;}
+
+/* ── HOURS ── */
+.h-res{margin:0 18px 12px;padding:20px 16px 18px;text-align:center;border-width:2px;}
+.h-res.ok{border-color:rgba(64,208,96,.55);background:rgba(64,208,96,.10);}
+.h-res.bad{border-color:rgba(255,60,60,.60);background:rgba(180,0,0,.22);}
+.h-res-lbl{font-size:11px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:var(--text2);}
+.h-res-num{font-family:'Comfortaa',cursive;font-size:64px;font-weight:700;line-height:1.1;letter-spacing:-2px;margin-top:6px;color:var(--text);}
+.h-res-sub{font-size:14px;font-weight:800;margin-top:2px;color:var(--text2);}
+.h-res.ok .h-res-num,.h-res.ok .h-res-sub{color:var(--green);}
+.h-res.bad .h-res-num,.h-res.bad .h-res-sub{color:#ff6060;}
+.h-row{padding:11px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.06);}
+.h-row:last-child{border-bottom:none;}
+.h-lbl{font-size:14px;font-weight:700;display:flex;align-items:center;gap:10px;}
+.h-val{font-family:'Comfortaa',cursive;font-size:18px;font-weight:700;text-align:center;line-height:1.2;}
+.h-valh{font-size:11px;font-weight:600;color:var(--text2);text-align:center;}
+.h-sum{display:flex;justify-content:space-between;padding:0 24px 12px;font-size:12px;font-weight:700;color:var(--text2);}
 
 /* ── SETTINGS ── */
 .s-head{padding:52px 20px 18px;}
@@ -356,6 +372,43 @@ body::before{
   </div>
 </div>
 
+<!-- ══ HOURS ══ -->
+<div class="screen" id="sc-hours">
+  <div class="ov-head">
+    <div class="ov-app">🏝️ Vakace</div>
+    <div class="ov-year" id="h-month">—</div>
+  </div>
+  <div class="h-res glass" id="h-res" style="margin-top:12px">
+    <div class="h-res-lbl">Převod do příštího</div>
+    <div class="h-res-num" id="h-res-num">—</div>
+    <div class="h-res-sub" id="h-res-sub"></div>
+  </div>
+  <div class="ssec">
+    <div class="s-card glass">
+      <div class="h-row"><label class="h-lbl" for="h-prev">Převod z minula</label><input class="s-inp" type="text" inputmode="decimal" id="h-prev" oninput="hoursInput()"></div>
+      <div class="h-row"><label class="h-lbl" for="h-fond">Fond</label><input class="s-inp" type="text" inputmode="decimal" id="h-fond" oninput="hoursInput()"></div>
+      <div class="h-row"><label class="h-lbl" for="h-work">Odpracováno</label><input class="s-inp" type="text" inputmode="decimal" id="h-work" oninput="hoursInput()"></div>
+    </div>
+  </div>
+  <div class="ssec">
+    <div class="s-card glass">
+      <div class="h-row">
+        <div class="h-lbl"><span style="font-size:18px">🏝️</span>Dovolená</div>
+        <div><div class="h-val" id="h-vac" style="color:var(--green)">0 d</div><div class="h-valh" id="h-vac-h">(0 h)</div></div>
+      </div>
+      <div class="h-row">
+        <div class="h-lbl"><span style="font-size:18px">🤒</span>Nemoc</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="sbtn" aria-label="Ubrat den nemoci" onclick="changeHoursSick(-1)">−</button>
+          <div style="min-width:44px"><div class="h-val" id="h-sick" style="color:var(--orange)">0 d</div><div class="h-valh" id="h-sick-h">(0 h)</div></div>
+          <button class="sbtn" aria-label="Přidat den nemoci" onclick="changeHoursSick(1)">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="h-sum"><span id="h-sum">—</span><span id="h-fond-sum">—</span></div>
+</div>
+
 <!-- ══ SETTINGS ══ -->
 <div class="screen" id="sc-settings">
   <div class="s-head">
@@ -431,6 +484,7 @@ body::before{
 <div class="tabs">
   <div class="tab active" onclick="showTab('overview',this)"><div class="ti">📊</div><div class="tl">Přehled</div></div>
   <div class="tab" onclick="showTab('cal',this)"><div class="ti">📅</div><div class="tl">Kalendář</div></div>
+  <div class="tab" onclick="showTab('hours',this)"><div class="ti">⏱️</div><div class="tl">Hodiny</div></div>
   <div class="tab" onclick="showTab('settings',this)"><div class="ti">⚙️</div><div class="tl">Nastavení</div></div>
 </div>
 </div>
@@ -629,6 +683,7 @@ function updateOverview() {
       alerts.push({cls:du<=14?'al-r':'al-o',msg:`🔄 Přenesená dovolená — Fáze ${i+1} expiruje ${fmtDate(dl)} (za ${du} dní). Nezapomeň ji vyčerpat!`});
   });
   document.getElementById('alerts-wrap').innerHTML=alerts.map(a=>`<div class="al ${a.cls}">${a.msg}</div>`).join('');
+  updateHours();
 }
 
 // ── Calendar ───────────────────────────────────────────────────────────────
@@ -738,7 +793,7 @@ async function saveSettings(){
 
 // ── Export/Import/Clear ────────────────────────────────────────────────────
 async function exportData(){
-  const json = JSON.stringify({entries, cfg, sickDays}, null, 2);
+  const json = JSON.stringify({entries, cfg, sickDays, hours}, null, 2);
   const fileName = `vakace-${todayStr()}.json`;
 
   // Modal — spolehlivý v APK i v prohlížeči
@@ -772,10 +827,11 @@ async function exportData(){
 async function applyImport(text){
   try{
     const data=JSON.parse(text);
-    if(!data||typeof data!=='object'||!(data.entries||data.cfg||data.sickDays!=null)) throw new Error('bad');
+    if(!data||typeof data!=='object'||!(data.entries||data.cfg||data.sickDays!=null||data.hours)) throw new Error('bad');
     if(data.entries){entries=data.entries;await DB.set('entries',entries);}
     if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
     if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
+    if(data.hours){hours=rollHours(data.hours);await DB.set('hours',hours);loadHoursUI();}
     updateOverview();renderCal();toast('⬆️ Import dokončen');
     return true;
   }catch{toast('❌ Chyba importu');return false;}
@@ -813,9 +869,74 @@ function importFromClipboard(){
 }
 async function clearAll(){
   if(!confirm('Opravdu smazat všechna data?'))return;
-  entries={};sickDays=0;
-  await DB.del('entries');await DB.del('sickDays');
+  entries={};sickDays=0;hours=rollHours(null);
+  await DB.del('entries');await DB.del('sickDays');await DB.del('hours');loadHoursUI();
   updateOverview();renderCal();toast('🗑️ Data smazána');
+}
+
+// ── Hodiny (výkaz zaměstnavatele, jen aktuální měsíc) ─────────────────────
+// převod do příštího = převod z minula + odpracováno + dovolená (z kalendáře) + nemoc − fond
+let hours = null;
+function curMonth(){ return todayStr().slice(0,7); }
+function parseH(v){ const n=parseFloat(String(v??'').replace(/\s/g,'').replace('−','-').replace(',','.')); return isNaN(n)?0:n; }
+function fmtH(n){ const r=Math.round(n*100)/100; return (r<0?'−':'')+fmtD(Math.abs(r)); }
+function inputH(n){ return fmtD(Math.round(n*100)/100); }
+function computeHours(h){
+  const hpd=cfg.hoursPerDay||8;
+  const vacD=Object.entries(entries).filter(([d,v])=>d.startsWith(h.month)&&(v==='taken'||v==='planned')).length;
+  const vacH=vacD*hpd, sickH=(h.sick||0)*hpd;
+  const sum=parseH(h.prev)+parseH(h.work)+vacH+sickH;
+  return { vacD, vacH, sickH, sum, res: sum-parseH(h.fond), hasFond: String(h.fond??'').trim()!=='' };
+}
+// Nový měsíc: výsledek minulého měsíce se stane „převodem z minula“, ostatní se vynuluje
+function rollHours(h){
+  const m=curMonth();
+  if(!h||!h.month) return {month:m, prev:'', fond:'', work:'', sick:0};
+  if(h.month===m) return h;
+  const C=computeHours(h);
+  return {month:m, prev:C.hasFond?inputH(C.res):(h.prev||''), fond:'', work:'', sick:0};
+}
+function loadHoursUI(){
+  if(!hours) return;
+  document.getElementById('h-prev').value=hours.prev||'';
+  document.getElementById('h-fond').value=hours.fond||'';
+  document.getElementById('h-work').value=hours.work||'';
+  updateHours();
+}
+function updateHours(){
+  if(!hours) return;
+  const [y,m]=hours.month.split('-');
+  document.getElementById('h-month').textContent=MONTHS[parseInt(m)-1]+' '+y;
+  const C=computeHours(hours);
+  document.getElementById('h-vac').textContent=fmtD(C.vacD)+' d';
+  document.getElementById('h-vac-h').textContent='('+fmtD(C.vacH)+' h)';
+  document.getElementById('h-sick').textContent=fmtD(hours.sick||0)+' d';
+  document.getElementById('h-sick-h').textContent='('+fmtD(C.sickH)+' h)';
+  document.getElementById('h-sum').textContent='Celkem '+fmtH(C.sum)+' h';
+  document.getElementById('h-fond-sum').textContent='Fond '+fmtH(parseH(hours.fond))+' h';
+  const box=document.getElementById('h-res');
+  box.classList.remove('ok','bad');
+  if(!C.hasFond){
+    document.getElementById('h-res-num').textContent='—';
+    document.getElementById('h-res-sub').textContent='';
+    return;
+  }
+  const ok=Math.round(C.res*100)>=0;
+  box.classList.add(ok?'ok':'bad');
+  document.getElementById('h-res-num').textContent=(ok&&C.res>=0.005?'+':'')+fmtH(ok?Math.max(0,C.res):C.res)+' h';
+  document.getElementById('h-res-sub').textContent=ok?'✓ v pořádku':'chybí ti '+fmtH(-C.res)+' h';
+}
+async function hoursInput(){
+  hours.prev=document.getElementById('h-prev').value;
+  hours.fond=document.getElementById('h-fond').value;
+  hours.work=document.getElementById('h-work').value;
+  updateHours();
+  await DB.set('hours',hours);
+}
+async function changeHoursSick(delta){
+  hours.sick=Math.max(0,(hours.sick||0)+delta);
+  updateHours();
+  await DB.set('hours',hours);
 }
 
 // ── Tabs ───────────────────────────────────────────────────────────────────
@@ -889,12 +1010,15 @@ function checkVacationDay() {
 // ── Init ───────────────────────────────────────────────────────────────────
 (async () => {
   await DB.open();
-  const [savedE, savedC, savedS] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays')]);
+  const [savedE, savedC, savedS, savedH] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays'), DB.get('hours')]);
   if (savedE) entries = savedE;
   if (savedC) cfg = {...cfg, ...savedC};
   if (savedS != null) sickDays = savedS;
+  hours = rollHours(savedH);
+  if (!savedH || savedH.month !== hours.month) await DB.set('hours', hours);
   calY = cfg.year;
   loadSettingsUI();
+  loadHoursUI();
   updateOverview();
   renderCal();
   setTimeout(checkVacationDay, 800);
