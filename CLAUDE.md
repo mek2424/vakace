@@ -2,7 +2,7 @@
 
 **ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
 
-Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, `node --check` OK, `<div>` v HTML 141/141). GitHub: https://github.com/mek2424/vakace (veřejné), obě větve pushnuté. Pages: https://mek2424.github.io/vakace/ . Otázka 8A: `pwa` sloučena do `main` (fast-forward), Mek má v Pages přepnout větev na `main`. Větev `hodiny` = záložka Hodiny, čeká na „nasaď“ (= sloučit do `main`). **Mek potvrdil 11. 12.: PWA na telefonu běží, import dat z APK přes schránku se povedl.** (Session nesmí zakládat repa ani zapínat Pages přes API.)
+Stav 11. 12. 2026: větev `main` = `pwa` = PWA nasazená na telefonu (`index.html` v kořeni; původní Capacitor verze je v historii, commit `54cf504`). Větev `hodiny` = `main` + záložka Hodiny (`node --check` OK, `<div>` v HTML 171/171). GitHub: https://github.com/mek2424/vakace (veřejné). Pages: https://mek2424.github.io/vakace/ . Otázka 8A: `pwa` sloučena do `main` (fast-forward), Mek má v Pages přepnout větev na `main`. Větev `hodiny` = záložka Hodiny, čeká na „nasaď“ (= sloučit do `main`). **Mek potvrdil 11. 12.: PWA na telefonu běží, import dat z APK přes schránku se povedl.** (Session nesmí zakládat repa ani zapínat Pages přes API.)
 
 ---
 
