@@ -591,20 +591,30 @@ function compute() {
   const totalD  = cfg.totalHours / hpd;
   const td      = todayStr();
 
-  // Carried: exclude if ALL deadlines have passed
-  let carriedD = (cfg.carriedHours || 0) / hpd;
-  let carriedExpired = false;
-  const deadlines = [cfg.carriedDeadline1, cfg.carriedDeadline2].filter(Boolean);
-  if (deadlines.length > 0) {
-    const lastDeadline = deadlines.sort().at(-1);
-    if (lastDeadline < td) {
-      carriedD      = 0;
-      carriedExpired = true;
-    }
+  // Přenesená dovolená se čerpá PŘEDNOSTNĚ (otázka 11A):
+  // čerpané dny do posledního termínu ji ubírají jako první.
+  const yr      = String(cfg.year);
+  const carriedH = cfg.carriedHours || 0;
+  const deadlines = [cfg.carriedDeadline1, cfg.carriedDeadline2].filter(Boolean).sort();
+  const lastDeadline = deadlines.at(-1) || '';
+  const carriedExpired = !!lastDeadline && lastDeadline < td;
+  let takenBeforeD=0, plannedBeforeD=0;
+  Object.entries(entries).forEach(([d,v])=>{
+    if(!d.startsWith(yr) || (lastDeadline && d>lastDeadline)) return;
+    if(v==='taken') takenBeforeD++; else if(v==='planned') plannedBeforeD++;
+  });
+  let carriedLeftH, carriedAtRiskH, carriedLostH=0;
+  if (carriedExpired) {
+    // po termínu: co se do termínu nevyčerpalo (čerpáno i plánováno), propadlo
+    carriedLeftH = 0; carriedAtRiskH = 0;
+    carriedLostH = Math.max(0, carriedH - (takenBeforeD+plannedBeforeD)*hpd);
+  } else {
+    carriedLeftH   = Math.max(0, carriedH - takenBeforeD*hpd);                   // ještě nevyčerpáno
+    carriedAtRiskH = Math.max(0, carriedH - (takenBeforeD+plannedBeforeD)*hpd);  // nepokryto ani plánem
   }
+  const carriedD = (carriedH - carriedLostH) / hpd;
 
   const grandD  = totalD + carriedD;
-  const yr      = String(cfg.year);
   let takenD=0, plannedD=0;
   Object.entries(entries).filter(([d])=>d.startsWith(yr)).forEach(([,v])=>{
     if      (v==='taken')   takenD+=1;
@@ -612,7 +622,7 @@ function compute() {
   });
   const usedD  = takenD+plannedD;
   const remD   = Math.max(0, grandD-usedD);
-  return { totalD, carriedD, carriedExpired, grandD, takenD, plannedD, usedD, remD,
+  return { totalD, carriedD, carriedExpired, carriedLeftH, carriedAtRiskH, carriedLostH, grandD, takenD, plannedD, usedD, remD,
            remH: remD*hpd, takenH: takenD*hpd, plannedH: plannedD*hpd, hpd };
 }
 
@@ -641,9 +651,9 @@ function updateOverview() {
   // Expired banner
   const eb = document.getElementById('expired-banner');
   const ebt= document.getElementById('expired-banner-text');
-  if (C.carriedExpired && cfg.carriedHours > 0) {
-    const lostD = (cfg.carriedHours/C.hpd);
-    ebt.textContent = `Přenesená dovolená ${fmtD(lostD)} dní (${fmtD(cfg.carriedHours)} h) již není platná — deadline vypršel. Tyto hodiny se nezapočítávají do tvého nároku.`;
+  if (C.carriedExpired && C.carriedLostH > 0) {
+    const lostD = (C.carriedLostH/C.hpd);
+    ebt.textContent = `Přenesená dovolená ${fmtD(lostD)} dní (${fmtD(C.carriedLostH)} h) již není platná — deadline vypršel. Tyto hodiny se nezapočítávají do tvého nároku.`;
     eb.classList.add('show');
   } else {
     eb.classList.remove('show');
@@ -654,11 +664,18 @@ function updateOverview() {
   if (cfg.carriedHours > 0) {
     cw.style.display='';
     document.getElementById('carried-val').textContent =
-      fmtD((cfg.carriedHours/C.hpd))+' dní ('+fmtD(cfg.carriedHours)+' h)'+(C.carriedExpired?' — expirováno':'');
-    document.getElementById('carried-val').style.color = C.carriedExpired ? 'var(--red)' : 'var(--aqua)';
+      fmtD((cfg.carriedHours/C.hpd))+' dní ('+fmtD(cfg.carriedHours)+' h)';
+    document.getElementById('carried-val').style.color = C.carriedLostH>0 ? 'var(--red)' : 'var(--aqua)';
     const cd = document.getElementById('carried-dead');
     const lines=[];
-    [cfg.carriedDeadline1,cfg.carriedDeadline2].forEach((dl,i)=>{
+    if (C.carriedLostH > 0) {
+      lines.push(`<span style="color:var(--red)">✕ propadlo ${fmtD(C.carriedLostH/C.hpd)} d (${fmtD(C.carriedLostH)} h)</span>`);
+    } else if (C.carriedLeftH <= 0) {
+      lines.push(`<span style="color:var(--green)">✓ vyčerpáno</span>`);
+    } else {
+      lines.push(`<span style="color:${C.carriedAtRiskH>0?'var(--orange)':'var(--text2)'}">zbývá ${fmtD(C.carriedLeftH/C.hpd)} d (${fmtD(C.carriedLeftH)} h)${C.carriedAtRiskH>0?'':' · naplánováno ✓'}</span>`);
+    }
+    if (!C.carriedExpired && C.carriedLeftH > 0) [cfg.carriedDeadline1,cfg.carriedDeadline2].forEach((dl,i)=>{
       if(!dl)return;
       const du=daysUntil(dl);
       const col=du===null?'var(--text3)':du<0?'var(--red)':du<=14?'var(--red)':du<=30?'var(--orange)':'var(--text2)';
@@ -700,14 +717,14 @@ function updateOverview() {
   // Alerts
   const alerts=[];
   if (C.remD<=0) alerts.push({cls:'al-r',msg:'🚨 Dovolená je plně vyčerpána!'});
-  [cfg.carriedDeadline1,cfg.carriedDeadline2].forEach((dl,i)=>{
+  if (C.carriedAtRiskH > 0) [cfg.carriedDeadline1,cfg.carriedDeadline2].forEach((dl,i)=>{
     if(!dl)return;
     const du=daysUntil(dl);
     if(du===null)return;
     if(du<0 && !C.carriedExpired)
       alerts.push({cls:'al-r',msg:`🔄 Deadline přenesené dovolené Fáze ${i+1} (${fmtDate(dl)}) vypršel!`});
     else if(du>=0 && du<=cfg.alertDaysBefore)
-      alerts.push({cls:du<=14?'al-r':'al-o',msg:`🔄 Přenesená dovolená — Fáze ${i+1} expiruje ${fmtDate(dl)} (za ${du} dní). Nezapomeň ji vyčerpat!`});
+      alerts.push({cls:du<=14?'al-r':'al-o',msg:`🔄 Přenesená dovolená — zbývá vyčerpat ${fmtD(C.carriedAtRiskH/C.hpd)} d (${fmtD(C.carriedAtRiskH)} h), Fáze ${i+1} expiruje ${fmtDate(dl)} (za ${du} dní).`});
   });
   document.getElementById('alerts-wrap').innerHTML=alerts.map(a=>`<div class="al ${a.cls}">${a.msg}</div>`).join('');
   updateHours();
