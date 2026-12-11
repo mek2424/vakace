@@ -53,6 +53,12 @@ Data APK a PWA jsou v telefonu oddělená, samy se nepřenesou.
 
 **Pozor:** Nemaž v Chromu „data webu“ pro tuto adresu — smazala by se i dovolená. Appka požádá Chrome, aby data sám nemazal, ale ruční smazání to nezastaví.
 
+## Cloud (Google)
+1. **Nastavení → ☁️ Přihlásit Googlem** → vyber svůj účet. Přihlášení vydrží.
+2. Každá změna se sama uloží do cloudu (Firebase projekt `vakace`). Karta **☁️ Záloha** na Přehledu: zeleně „v cloudu“, oranžově „čeká na internet“ (odešle se, až bude signál).
+3. Nový telefon: nainstaluj appku, přihlas se stejným účtem → data se stáhnou.
+4. Když se při prvním přihlášení liší data v telefonu a v cloudu, appka se zeptá, která ponechat.
+
 ## Záloha
 1. **Přehled → karta 💾 Záloha** (nebo **Nastavení → 💾 Uložit zálohu**) → stáhne se soubor `vakace-zaloha-RRRR-MM-DD.txt` do složky **Stažené**.
 2. Karta ukazuje, kdy byla poslední záloha. **Oranžově** = máš neuložené změny a záloha je starší než 7 dní (nebo žádná). ✅ = vše zálohované.

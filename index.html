@@ -127,6 +127,8 @@ body::before{
 .bk-chip .bk-val{font-family:'Comfortaa',cursive;font-size:15px;font-weight:700;color:var(--green);white-space:nowrap;}
 .bk-chip.warn .bk-val{color:var(--orange);}
 .bk-chip.warn{border-color:rgba(255,170,48,.35);}
+.bk-chip.pend .bk-val{color:var(--text2);}
+.cloud-who{font-size:12px;font-weight:700;color:var(--text2);padding:0 20px 6px;}
 .sbtn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.15);cursor:pointer;font-size:20px;font-weight:900;font-family:'Nunito',sans-serif;display:flex;align-items:center;justify-content:center;transition:all .12s;background:rgba(255,255,255,.08);color:var(--text);}
 .sbtn:active{transform:scale(.84);background:rgba(255,255,255,.16);}
 
@@ -490,6 +492,14 @@ body::before{
   <button class="save-btn" onclick="saveSettings()">💾 Uložit nastavení</button>
 
   <div class="ssec">
+    <div class="ssec-title">☁️ Cloud (Google)</div>
+  </div>
+  <div class="action-row">
+    <button class="act-btn" id="cloud-btn" onclick="cloudLoginToggle()">☁️ Přihlásit Googlem</button>
+  </div>
+  <div class="cloud-who" id="cloud-who"></div>
+
+  <div class="ssec">
     <div class="ssec-title">📦 Záloha na disk</div>
   </div>
   <div class="action-row">
@@ -540,7 +550,13 @@ const DB = {
 const DATA_KEYS = ['entries','cfg','sickDays','hours'];
 const BACKUP_WARN_DAYS = 7;
 let backup = {savedAt:null, changedAt:null};
-function markChanged(){ backup = {...backup, changedAt:new Date().toISOString()}; return backup; }
+function markChanged(){
+  if(cloudApplying) return backup;          // data právě přišla z cloudu — nejde o novou změnu
+  backup = {...backup, changedAt:new Date().toISOString(), dirty:true};
+  changeSeq++;
+  scheduleCloudPush();
+  return backup;
+}
 async function saveBackupFile(){
   const json = JSON.stringify({entries, cfg, sickDays, hours}, null, 2);
   const a = document.createElement('a');
@@ -556,6 +572,16 @@ async function saveBackupFile(){
 function updateBackupChip(){
   const chip=document.getElementById('bk-chip'), val=document.getElementById('bk-val');
   const {savedAt, changedAt} = backup;
+  chip.classList.remove('pend');
+  if(cloudUser){
+    const dirty = !backup.cloudAt || !!backup.dirty;
+    const offline = cloudErr || !navigator.onLine;
+    chip.classList.toggle('warn', dirty && offline);
+    chip.classList.toggle('pend', dirty && !offline);
+    val.textContent = !dirty ? 'v cloudu' : offline ? 'čeká na internet' : 'odesílám…';
+    document.getElementById('bk-icon').textContent = '☁️';
+    return;
+  }
   const ageDays = savedAt ? Math.floor((Date.now()-new Date(savedAt))/86400000) : null;
   const hasData = Object.keys(entries).length>0;
   const unsaved = hasData && !!changedAt && (!savedAt || changedAt > savedAt);
@@ -563,6 +589,116 @@ function updateBackupChip(){
   val.textContent = ageDays===null ? 'nikdy' : ageDays===0 ? 'dnes' : ageDays===1 ? 'včera' : `před ${ageDays} dny`;
   document.getElementById('bk-icon').textContent = (savedAt && !unsaved) ? '✅' : '💾';
 }
+
+// ── Cloud (Firebase: přihlášení Googlem + Firestore) ─────────────────────
+// Dokument users/{uid} = {data: JSON text jako záloha, updatedAt: ISO}.
+// backup.cloudAt = kdy data v telefonu naposledy odpovídala cloudu; backup.cloudUid = účet.
+const FB_CONFIG = {
+  apiKey: "AIzaSyCbhgG3f_FFlAow_CDDon--ZaHRgVYAWc4",
+  authDomain: "vakace.firebaseapp.com",
+  projectId: "vakace",
+  storageBucket: "vakace.firebasestorage.app",
+  messagingSenderId: "238569207526",
+  appId: "1:238569207526:web:dfb524d0b30e00ef182d27"
+};
+let changeSeq=0, fb=null, fbAuth=null, fbDb=null, cloudUser=null, cloudErr=false, cloudApplying=false, cloudTimer=null, cloudPulling=false;
+
+function stableJson(v){
+  if(Array.isArray(v)) return '['+v.map(stableJson).join(',')+']';
+  if(v && typeof v==='object') return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stableJson(v[k])).join(',')+'}';
+  return JSON.stringify(v);
+}
+function currentData(){ return {entries, cfg, sickDays, hours}; }
+function hasLocalData(){ return Object.keys(entries).length>0; }
+function fmtStamp(iso){ const d=new Date(iso); return d.toLocaleDateString('cs-CZ')+' '+d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}); }
+
+async function cloudInit(){
+  if(fb) return;
+  try{
+    const m = await import('./lib/firebase-11.10.0.js');
+    const app = m.initializeApp(FB_CONFIG);
+    fbAuth = m.getAuth(app); fbDb = m.getFirestore(app); fb = m;
+    m.onAuthStateChanged(fbAuth, async u => { cloudUser = u; updateCloudUI(); if(u) await cloudPull(); });
+  }catch(e){ console.warn('Cloud nedostupný', e); }
+  updateCloudUI();
+}
+function updateCloudUI(){
+  const btn=document.getElementById('cloud-btn'), who=document.getElementById('cloud-who');
+  btn.textContent = cloudUser ? '🚪 Odhlásit z cloudu' : '☁️ Přihlásit Googlem';
+  who.textContent = cloudUser ? `✅ ${cloudUser.email}` + (backup.cloudAt ? ` · ${fmtStamp(backup.cloudAt)}` : '') : '';
+  updateBackupChip();
+}
+async function cloudLoginToggle(){
+  if(!fb){ await cloudInit(); if(!fb){ toast('📵 Cloud teď není dostupný'); return; } }
+  if(cloudUser){
+    if(!confirm('Odhlásit z cloudu? Data v telefonu zůstanou, jen se přestanou ukládat do cloudu.')) return;
+    await fb.signOut(fbAuth); toast('🚪 Odhlášeno');
+    return;
+  }
+  try{ await fb.signInWithPopup(fbAuth, new fb.GoogleAuthProvider()); toast('☁️ Přihlášeno'); }
+  catch(e){ console.warn(e); if(e.code!=='auth/popup-closed-by-user' && e.code!=='auth/cancelled-popup-request') toast('❌ Přihlášení se nepovedlo'); }
+}
+async function saveBackupMeta(){ await DB.set('backup', backup); updateCloudUI(); }
+
+// Stáhnout z cloudu; při rozdílu rozhodne, co platí (při prvním přihlášení se zeptá).
+async function cloudPull(){
+  if(!cloudUser || cloudPulling) return;
+  cloudPulling = true;
+  try{
+    const uid = cloudUser.uid;
+    const snap = await fb.getDoc(fb.doc(fbDb,'users',uid));
+    cloudErr = false;
+    if(!snap.exists()){ await cloudPush(); return; }
+    const remote = snap.data();
+    const remoteData = JSON.parse(remote.data);
+    if(stableJson(remoteData) === stableJson(currentData())){
+      backup = {...backup, cloudAt: remote.updatedAt, cloudUid: uid, dirty:false};
+      await saveBackupMeta(); return;
+    }
+    // Rozhoduje se podle příznaků, ne podle hodin různých zařízení:
+    // dirty = v telefonu je neodeslaná změna; remoteChanged = cloud se od posledního sladění změnil.
+    const firstTime = backup.cloudUid !== uid;
+    const dirty = !!backup.dirty;
+    const remoteChanged = remote.updatedAt !== backup.cloudAt;
+    let useRemote;
+    if(!hasLocalData()) useRemote = true;
+    else if(firstTime) useRemote = confirm(`V cloudu jsou jiná data (uložená ${fmtStamp(remote.updatedAt)}).\n\nOK = použít data z cloudu\nZrušit = ponechat data z telefonu a nahrát je do cloudu`);
+    else if(!remoteChanged) useRemote = false;                  // cloud se nezměnil → poslat telefon
+    else if(!dirty) useRemote = true;                           // změnil se jen cloud → vzít cloud
+    else useRemote = remote.updatedAt > (backup.changedAt||''); // změna na obou stranách → vyhrává novější
+    if(useRemote){
+      cloudApplying = true;
+      try{ await applyData(remoteData); } finally { cloudApplying = false; }
+      backup = {...backup, cloudAt: remote.updatedAt, cloudUid: uid, dirty:false};
+      await saveBackupMeta();
+      toast('☁️ Načteno z cloudu');
+      // např. přelom měsíce v Hodinách změnil data → poslat zpět, ať se to neopakuje
+      if(stableJson(currentData()) !== stableJson(remoteData)) await cloudPush();
+    } else {
+      await cloudPush();
+    }
+  }catch(e){ console.warn('cloudPull', e); cloudErr = true; updateBackupChip(); }
+  finally{ cloudPulling = false; }
+}
+async function cloudPush(){
+  if(!cloudUser || !fbDb) return;
+  const stamp = new Date().toISOString(), seq = changeSeq;
+  try{
+    await fb.setDoc(fb.doc(fbDb,'users',cloudUser.uid), {data: JSON.stringify(currentData()), updatedAt: stamp});
+    cloudErr = false;
+    backup = {...backup, cloudAt: stamp, cloudUid: cloudUser.uid, dirty: seq===changeSeq ? false : true};
+    await saveBackupMeta();
+  }catch(e){ console.warn('cloudPush', e); cloudErr = true; updateBackupChip(); }
+}
+function scheduleCloudPush(){
+  if(!cloudUser) return;
+  clearTimeout(cloudTimer);
+  cloudTimer = setTimeout(cloudPush, 2000);
+  setTimeout(updateBackupChip, 0);
+}
+window.addEventListener('online', () => { cloudInit(); if(cloudUser) cloudPull(); else updateBackupChip(); });
+window.addEventListener('offline', () => updateBackupChip());
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && cloudUser) cloudPull(); });
 
 // ── Dynamic Czech public holidays ─────────────────────────────────────────
 function easterSunday(y) {
@@ -921,15 +1057,19 @@ async function exportData(){
 
   document.getElementById('close-btn').addEventListener('click', ()=> modal.remove());
 }
+async function applyData(data){
+  if(data.entries){entries=data.entries;await DB.set('entries',entries);}
+  if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
+  if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
+  if(data.hours){hours=rollHours(data.hours);await DB.set('hours',hours);loadHoursUI();}
+  calY=cfg.year; updateOverview();renderCal();
+}
 async function applyImport(text){
   try{
     const data=JSON.parse(text);
     if(!data||typeof data!=='object'||!(data.entries||data.cfg||data.sickDays!=null||data.hours)) throw new Error('bad');
-    if(data.entries){entries=data.entries;await DB.set('entries',entries);}
-    if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
-    if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
-    if(data.hours){hours=rollHours(data.hours);await DB.set('hours',hours);loadHoursUI();}
-    updateOverview();renderCal();toast('⬆️ Import dokončen');
+    await applyData(data);
+    toast('⬆️ Import dokončen');
     return true;
   }catch{toast('❌ Chyba importu');return false;}
 }
@@ -1120,6 +1260,7 @@ function checkVacationDay() {
   updateOverview();
   renderCal();
   setTimeout(checkVacationDay, 800);
+  cloudInit();
 })();
 
 // ── PWA: offline režim ─────────────────────────────────────────────────────

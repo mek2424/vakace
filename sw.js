@@ -1,10 +1,11 @@
 // Vakace — service worker: aplikace funguje i bez internetu.
 // Při každé změně souborů zvyš VERZE, jinak telefon drží starou verzi.
-const VERZE = 'vakace-v7';
+const VERZE = 'vakace-v8';
 const SOUBORY = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './lib/firebase-11.10.0.js',
   './fonts/fonts.css',
   './fonts/nunito-latin.woff2',
   './fonts/nunito-latin-ext.woff2',
