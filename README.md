@@ -1,95 +1,54 @@
-# 🏝️ Vakace — jak zbuildovat APK (pro hlupáky)
+# 🏝️ Vakace — počítadlo dovolené (PWA)
 
-## Co budeš potřebovat (jednou instalace, pak už ne)
+Webová aplikace, která se dá „nainstalovat“ na plochu telefonu a funguje i bez internetu.
+Žádné Android Studio, žádné APK: stačí nahrát soubory na GitHub.
 
-1. **Node.js** — stáhni z https://nodejs.org (verze LTS, zelené tlačítko)
-2. **Android Studio** — stáhni z https://developer.android.com/studio
-   - Při instalaci zaškrtni vše co nabízí
-   - Po spuštění klikni na "More Actions" → "SDK Manager" → zaškrtni "Android 14 (API 34)" → Apply
-3. **Java JDK** — Android Studio ho nainstaluje automaticky, pokud ne:
-   https://adoptium.net (verze 17, LTS)
+## Co je v repozitáři
 
----
+| soubor | k čemu je |
+|---|---|
+| `index.html` | celá aplikace (HTML + CSS + JS v jednom souboru) |
+| `manifest.webmanifest` | název, ikona a barvy pro instalaci na plochu |
+| `sw.js` | service worker: uloží aplikaci do telefonu, aby šla offline |
+| `icons/` | ikony palmového ostrova (192, 512, maskovací 512, Apple 180) |
+| `fonts/` | písma Nunito a Comfortaa uložená lokálně (fungují offline) |
+| `CLAUDE.md` | předání pro další chat s Claudem |
 
-## Postup — krok po kroku
+Větev `main` obsahuje původní verzi pro Capacitor APK (pro případ návratu).
 
-### 1. Otevři terminál (příkazový řádek)
-- Windows: stiskni `Win + R`, napiš `cmd`, Enter
-- Mac: `Cmd + Mezerník`, napiš `Terminal`, Enter
+## Zapnutí GitHub Pages (jednou)
 
-### 2. Přejdi do složky projektu
-Rozbal stažený ZIP a v terminálu napiš:
-```
-cd cesta/k/vakace-capacitor
-```
-Například:
-```
-cd C:\Users\TvéJméno\Downloads\vakace-capacitor
-```
+1. Na github.com otevři repozitář **vakace**.
+2. Nahoře klikni na **Settings**.
+3. Vlevo klikni na **Pages**.
+4. U **Source** vyber **Deploy from a branch**.
+5. U **Branch** vyber větev (`pwa`, později `main`) a složku **/ (root)**, klikni **Save**.
+6. Počkej 1–2 minuty, obnov stránku. Nahoře se objeví adresa, např. `https://mek2424.github.io/vakace/`.
 
-### 3. Nainstaluj závislosti (jednou)
-```
-npm install
-```
-Počkej, stáhne se ~50 MB. Uvidíš spoustu textu — to je normální.
+GitHub Pages zdarma funguje jen u **veřejného** repozitáře. Soukromý se přepne v
+**Settings → General → úplně dole Danger Zone → Change visibility → Make public**.
+V repozitáři jsou jen soubory aplikace, tvoje data (dny dovolené) v něm nejsou — ta zůstávají v telefonu.
 
-### 4. Přidej Android platformu (jednou)
-```
-npx cap add android
-```
+## Instalace na telefon (Android, Chrome)
 
-### 5. Zkopíruj app do Android projektu
-```
-npx cap sync android
-```
-Toto opakuj VŽDY, když změníš `src/index.html`.
+1. V Chromu otevři adresu z kroku 6.
+2. Vpravo nahoře klepni na **⋮** (tři tečky).
+3. Klepni na **Přidat na plochu** → **Instalovat**.
+4. Na ploše se objeví ikona palmy **Vakace**. Od teď ji otevírej odtud.
 
-### 6. Otevři Android Studio
-```
-npx cap open android
-```
-Otevře se Android Studio s projektem.
+## Přenos dat ze staré APK
 
-### 7. Zbuilduj APK v Android Studiu
-- Nahoře v menu klikni: **Build → Build Bundle(s) / APK(s) → Build APK(s)**
-- Počkej (první build trvá 3–5 minut, stahuje se Gradle)
-- Zobrazí se: "APK(s) generated successfully" s odkazem **"locate"**
-- Klikni na **"locate"** — otevře se složka s APK souborem
+Data APK a PWA jsou v telefonu oddělená, samy se nepřenesou.
 
-### 8. Přenes APK na telefon
-- Připoj telefon USB kabelem
-- Zkopíruj APK soubor do telefonu (nebo pošli přes Telegram/Email sám sobě)
-- V telefonu otevři správce souborů, najdi APK, klepni na něj
-- Android se zeptá "Chceš nainstalovat z neznámého zdroje?" → Povolit → Nainstalovat
+1. Ve staré APK: **Nastavení → ⬇ Export → 📋 Kopírovat do schránky**.
+2. Text ulož jako soubor `vakace.json` (např. pošli si ho e-mailem jako přílohu a stáhni).
+3. V PWA: **Nastavení → ⬆ Import** → vyber soubor `vakace.json`.
+4. Zkontroluj čísla na Přehledu. Teprve pak starou APK odinstaluj.
 
----
+## Aktualizace aplikace
 
-## Aktualizace appky (když chceš změnit obsah)
+1. Nahraj změněné soubory na GitHub (do větve, ze které běží Pages).
+2. V `sw.js` zvyš číslo v řádku `const VERZE = 'vakace-v1';` (např. na `vakace-v2`).
+3. Na telefonu aplikaci zavři a otevři (při připojení k internetu). Napoprvé se může ukázat ještě stará verze, po dalším otevření nová.
 
-1. Uprav soubor `src/index.html`
-2. V terminálu: `npx cap sync android`
-3. V Android Studiu: **Build → Build APK(s)**
-4. Přenes nové APK na telefon
-
----
-
-## Podepsání APK (volitelné, pro Google Play)
-
-Pro instalaci jen pro sebe podepisování nepotřebuješ.
-Pokud bys chtěl dát appku na Google Play, napiš — je to další krok navíc.
-
----
-
-## Časté problémy
-
-**"npm: command not found"**
-→ Node.js není nainstalovaný nebo ho musíš restartovat terminál po instalaci.
-
-**"JAVA_HOME is not set"**
-→ Android Studio → Settings → Build Tools → Gradle → Gradle JDK → vybrat verzi
-
-**Build se zasekl na "Downloading Gradle"**
-→ Počkej, stahuje se ~100 MB. Jen jednou.
-
-**"SDK location not found"**
-→ V Android Studio: File → Project Structure → SDK Location → nastav cestu k Android SDK
+**Pozor:** Nemaž v Chromu „data webu“ pro tuto adresu — smazala by se i dovolená. Zálohuj přes Export.

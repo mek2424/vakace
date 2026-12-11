@@ -1,8 +1,8 @@
-# Předání session — Vakace: počítadlo dovolené, APK funguje, další krok Hodiny (11. 12. 2026)
+# Předání session — Vakace: převod na PWA (větev `pwa`), další krok Hodiny (11. 12. 2026)
 
 **ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
 
-Stav zdroje ověřen 11. 12. 2026: `src/index.html` = 46 153 B, 873 ř., `node --check` na skriptu OK, `<div>` 141/141. Repo (git) neexistuje; zdroj žije jen v souborech níže a v projektu jako `claude/vakace-index.html`.
+Stav 11. 12. 2026: git repo, větev `main` = původní Capacitor verze (`src/index.html` 873 ř.), větev `pwa` = PWA (`index.html` v kořeni, 880 ř., `node --check` OK, `<div>` v HTML 141/141). GitHub repo `mek2424/vakace` musí založit Mek (session smí jen do existujících repozitářů); pak se obě větve pushnou.
 
 ---
 
@@ -30,7 +30,21 @@ Mek (Čech, testuje na reálném Androidu, není vývojář, chce návody „po 
 - Právní info box v Nastavení.
 - **Celé propojení s kalendářem** (export .ics, Google Calendar, Web Share): „necháme to jednoduchým počítadlem“.
 
-## Aplikace — kde co je
+## PWA (větev `pwa`, rozhodnutí 4A: PWA nahradí APK)
+| soubor | popis |
+|---|---|
+| `index.html` | aplikace; oproti `main` jen: odkaz na manifest, ikony, lokální `fonts/fonts.css` místo Google Fonts, registrace `sw.js` na konci skriptu |
+| `manifest.webmanifest` | `short_name` Vakace, `start_url`/`scope` `./`, standalone, portrait, barvy #0d2a42 |
+| `sw.js` | cache `vakace-v1` (12 souborů); stránka network-first, ostatní cache-first. **Při každé změně zvýšit `VERZE`.** |
+| `icons/` | `icon-180/192/512.png` z `ic_launcher` 192 px (512 je zvětšená, mírně měkčí), `maskable-512.png` = foreground na černé |
+| `fonts/` | Nunito + Comfortaa (variabilní woff2, subsety latin + latin-ext) |
+| `README.md` | návod pro Meka: GitHub Pages, instalace na plochu, přenos dat z APK, aktualizace |
+Hosting: GitHub Pages z kořene větve; zdarma jen u veřejného repa. Ověřeno v Chromiu (Playwright): SW aktivní, 12 souborů v cache, písma lokálně, offline načtení i uložení dne do IndexedDB funguje, žádné chyby konzole, žádné externí požadavky. Na telefonu NEOVĚŘENO.
+Data PWA a APK jsou v telefonu oddělená → přenos přes Export (schránka) → soubor .json → Import.
+
+Náhled záložky Hodiny (odpovědi 1A náhled, 2A jen aktuální měsíc): https://claude.ai/artifact/AFYHFwe8nrQaXpe7ZMmaxe — vstupy převod z minula, fond, odpracováno; dovolená z kalendáře (d, h); nemoc ± (d, h); výsledek zeleně/červeně „chybí ti X h“. Čeká na Mekovy komentáře.
+
+## Aplikace — kde co je (popis platí pro `main`; v `pwa` je `src/index.html` → `index.html`)
 Jednosouborová aplikace (vanilla JS/CSS, bez buildu) zabalená do Capacitor 6 (`@capacitor/core`, `@capacitor/android`, `@capacitor/cli` ^6.0.0). `appId cz.vakace.app`, `appName Vakace`, `webDir src`, `androidScheme https`, `backgroundColor #0d2a42`.
 
 ### Soubory v balíčku
@@ -87,14 +101,14 @@ Spustit nad `src/index.html`:
 - Na telefonu: Přehled ukáže kruh s dny; Kalendář vybere den; na den `taken` vyskočí popup.
 
 ## Odložené a otevřené
-- **Nezodpovězená otázka Mekovi:** Mám přidat čtvrtou záložku „Hodiny“ hlídající výkaz zaměstnavatele? Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Mek neodpověděl; **nic nepsat bez potvrzení.** Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
+- **Hodiny — schváleno přes náhled (1A, 2A), kód nepsán:** čtvrtá záložka „Hodiny“ hlídající výkaz zaměstnavatele. Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Psát až po připomínkách k náhledu. Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
 - Kontext k Hodinám (Mek: „šéf nás hrotí, abych měl na konci roku v kolonce Převod do příštího období 0 nebo kladné číslo“). Listopad: fond 162,75, odpracováno 152,00, omluvené 7,75, rozdíl −3,00, převod 12,00 → 9,00 (svátek 17. 11. se nezapočetl). Prosinec: fond 178,25 (23 × 7,75), odpracováno 112,00, omluvené 15,50, převod z minula 9,00. Scénář 9.–10. 12. nemoc + 28.–30. 12. dovolená: součet 166,25, rozdíl −12,00, **převod do příštího = −3,00 h**; kdyby systém započetl svátky 24./25. 12. (15,50 h), vyjde +12,50 h. Předpoklad: nemoc se píše jako 7,75 h jako dovolená. Řešení: 3 h navíc (ne přesčas) nebo zjistit u mzdové, proč svátky nezapočítává.
 - **Systémové notifikace** (horní lišta, cca 2× měsíc + připomenutí termínu) nikdy nedoručeny; vyžaduje `@capacitor/local-notifications`. Mek je původně chtěl.
 - **Export JSON** na telefonu neověřen; správně přes Capacitor Filesystem + Share.
-- **Písma** Nunito/Comfortaa jdou z Google Fonts CDN → offline spadnou na systémová (konflikt s „funguje offline“). Zabalit lokálně.
+- ~~Písma z CDN~~ — v `pwa` vyřešeno (lokální `fonts/`).
 - **Mrtvý kód k úklidu:** `spawnBubbles`, CSS `.notif-btn`, `.cal-gcal-btn`, `.law-card`.
 - **Přechod roku 2027:** žádný automatický přenos; Mek musí ručně změnit rok a zadat přenesené hodiny a termíny.
 - Pole `si-alert` (alertDaysBefore) v UI dál existuje, přestože Mek „Upozornit pod X dní“ nechápal; případně ověřit, zda je ještě viditelné.
 
 ## Kde pokračovat
-Zeptat se Meka, jestli chce čtvrtou záložku „Hodiny“ (hlídání převodu do příštího období), a bez jeho odpovědi nic neprogramovat.
+Až Mek založí `mek2424/vakace`: `add_repo`, push `main` a `pwa`, Mek zapne Pages a nainstaluje PWA. Pořadí (5A): repo + PWA, pak Hodiny podle komentářů v náhledu.
