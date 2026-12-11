@@ -519,6 +519,11 @@ body::before{
 
   <button class="save-btn" onclick="saveSettings()">💾 Uložit nastavení</button>
 
+  <div class="action-row">
+    <button class="act-btn" id="ny-btn" onclick="newYearWizard()">🎆 Přejít na nový rok</button>
+    <button class="act-btn" id="ny-undo" style="display:none" onclick="undoNewYear()">↩ Vrátit rok</button>
+  </div>
+
   <div class="ssec">
     <div class="ssec-title">☁️ Cloud (Google)</div>
   </div>
@@ -575,7 +580,7 @@ const DB = {
 
 // ── Záloha do souboru ─────────────────────────────────────────────────────
 // backup = {savedAt, changedAt} (ISO). Změna dat → changedAt; uložení souboru → savedAt.
-const DATA_KEYS = ['entries','cfg','sickDays','hours','hoursLog','shifts'];
+const DATA_KEYS = ['entries','cfg','sickDays','hours','hoursLog','shifts','cfgArchive'];
 const BACKUP_WARN_DAYS = 7;
 let backup = {savedAt:null, changedAt:null};
 function markChanged(){
@@ -636,7 +641,7 @@ function stableJson(v){
   if(v && typeof v==='object') return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+stableJson(v[k])).join(',')+'}';
   return JSON.stringify(v);
 }
-function currentData(){ return {entries, cfg, sickDays, hours, hoursLog, shifts}; }
+function currentData(){ return {entries, cfg, sickDays, hours, hoursLog, shifts, cfgArchive}; }
 function hasLocalData(){ return Object.keys(entries).length>0; }
 function fmtStamp(iso){ const d=new Date(iso); return d.toLocaleDateString('cs-CZ')+' '+d.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}); }
 
@@ -1041,6 +1046,7 @@ function loadSettingsUI(){
   document.getElementById('si-sick').value   =cfg.sickAllowance??4;
   document.getElementById('si-carried').value=cfg.carriedHours||0;
   document.getElementById('si-cdead1').value =cfg.carriedDeadline1||'';
+  updateNewYearButtons();
   document.getElementById('si-cdead2').value =cfg.carriedDeadline2||'';
   document.getElementById('si-alert').value  =cfg.alertDaysBefore||30;
   updEq();
@@ -1100,6 +1106,7 @@ async function applyData(data){
   if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
   if(data.hoursLog){hoursLog=data.hoursLog;await DB.set('hoursLog',hoursLog);}
   if(data.shifts){shifts=data.shifts;await DB.set('shifts',shifts);}
+  if(data.cfgArchive){cfgArchive=data.cfgArchive;await DB.set('cfgArchive',cfgArchive);}
   if(data.hours){hours=rollHours(data.hours);await DB.set('hours',hours);await DB.set('hoursLog',hoursLog);loadHoursUI();}
   calY=cfg.year; updateOverview();renderCal();
 }
@@ -1154,7 +1161,8 @@ async function clearAll(){
 // převod do příštího = převod z minula + odpracováno + dovolená (z kalendáře) + nemoc − fond
 let hours = null;
 let hoursLog = {};
-let shifts = {};     // mimořádné směny o víkendech a svátcích: {'RRRR-MM-DD': hodiny}   // {'RRRR-MM': převod na konci měsíce} — ukládá se při přechodu na nový měsíc
+let shifts = {};
+let cfgArchive = {}; // nastavení předchozích let {RRRR: cfg} — pojistka pro „Vrátit rok“     // mimořádné směny o víkendech a svátcích: {'RRRR-MM-DD': hodiny}   // {'RRRR-MM': převod na konci měsíce} — ukládá se při přechodu na nový měsíc
 const MONTHS_SHORT = ['Led','Úno','Bře','Dub','Kvě','Čer','Čvc','Srp','Zář','Říj','Lis','Pro'];
 const HOURS_DEADLINE_MONTHS = ['06','12'];   // vyrovnání 30. 6. a 31. 12.; další měsíc začíná od nuly
 function curMonth(){ return todayStr().slice(0,7); }
@@ -1308,6 +1316,75 @@ async function hoursInput(){
   await DB.set('hours',hours);
 }
 
+// ── Průvodce Nový rok ─────────────────────────────────────────────────────
+// Při prvním otevření v novém roce (sledovaný rok < aktuální) nabídne přechod:
+// předvyplní nárok, přenesené hodiny = zbytek starého roku, termíny o rok dál. Nic nezmění bez potvrzení.
+function shiftYear(d, n){ return d ? (parseInt(d.slice(0,4))+n)+d.slice(4) : ''; }
+function updateNewYearButtons(){
+  const b=document.getElementById('ny-btn'), u=document.getElementById('ny-undo');
+  if(!b) return;
+  b.textContent=`🎆 Přejít na rok ${cfg.year+1}`;
+  const prev=cfgArchive[cfg.year-1];
+  u.style.display = prev ? '' : 'none';
+  u.textContent=`↩ Vrátit rok ${cfg.year-1}`;
+}
+async function maybeOfferNewYear(){
+  if(new Date().getFullYear() <= cfg.year) return;
+  if(await DB.get('yearSnooze') === todayStr()) return;
+  setTimeout(()=>newYearWizard(), 1200);
+}
+function newYearWizard(){
+  if(document.getElementById('ny-modal')) return;
+  const C=compute(), hpd=C.hpd, from=cfg.year, to=cfg.year+1;
+  const remH=Math.round(C.remH*100)/100;
+  const d1=shiftYear(cfg.carriedDeadline1,1);
+  const d2=shiftYear(cfg.carriedDeadline2,1) || (remH>0 ? to+'-12-31' : '');
+  const inp='background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;color:#eef6ff;font:800 16px Nunito,sans-serif;padding:9px 10px;text-align:right';
+  const row=(lbl,html)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-weight:800;color:#eef6ff">${lbl}</div>${html}</div>`;
+  const modal=document.createElement('div');
+  modal.id='ny-modal';
+  modal.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Nunito,system-ui,sans-serif;overflow-y:auto';
+  modal.innerHTML=`<div style="width:100%;max-width:420px;background:#0d2a42;border:1px solid rgba(0,200,240,.45);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <div style="font-family:Comfortaa,cursive;font-size:22px;font-weight:700;color:#eef6ff">🎆 Vítej v roce ${to}</div>
+    <div style="font-size:13px;font-weight:700;color:#9ecce0;line-height:1.7;background:rgba(255,255,255,.05);border-radius:14px;padding:10px 12px">
+      Zbytek ${from}: nárok ${fmtD(C.totalD)} d + přeneseno ${fmtD(C.carriedD)} d − čerpáno ${fmtD(C.takenD)} d − plánováno ${fmtD(C.plannedD)} d
+      = <b style="color:#40d060">${fmtD(C.remD)} d (${fmtD(remH)} h)</b>${C.carriedLostH>0?`<br><span style="color:#ff6060">✕ propadlo z přenesené ${fmtD(C.carriedLostH)} h</span>`:''}
+    </div>
+    ${row(`Nárok ${to} (h)<div id="ny-tot-d" style="font-size:12px;color:#5a8faa"></div>`,`<input id="ny-tot" inputmode="decimal" value="${inputH(cfg.totalHours)}" style="width:110px;${inp}">`)}
+    ${row(`Přeneseno z ${from} (h)<div id="ny-car-d" style="font-size:12px;color:#5a8faa"></div>`,`<input id="ny-car" inputmode="decimal" value="${inputH(remH)}" style="width:110px;${inp}">`)}
+    <div style="font-size:12px;font-weight:700;color:#ffaa30;margin-top:-6px">⚠️ Ověř na výplatní pásce — mzdová může počítat jinak.</div>
+    ${row('Přenesená — fáze 1',`<input id="ny-d1" type="date" value="${d1}" style="${inp};text-align:left">`)}
+    ${row('Přenesená — fáze 2',`<input id="ny-d2" type="date" value="${d2}" style="${inp};text-align:left">`)}
+    <button id="ny-ok" style="background:linear-gradient(to bottom,#00c8f0,#0090c0);border:none;border-radius:14px;padding:15px;font-size:16px;font-weight:800;color:#fff;cursor:pointer">Přejít na ${to}</button>
+    <button id="ny-later" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px;font-size:14px;font-weight:700;color:#9ecce0;cursor:pointer">Připomenout zítra</button>
+  </div>`;
+  document.body.appendChild(modal);
+  const q=id=>modal.querySelector('#'+id);
+  const eq=()=>{ q('ny-tot-d').textContent='≈ '+fmtD(parseH(q('ny-tot').value)/hpd)+' d'; q('ny-car-d').textContent='≈ '+fmtD(parseH(q('ny-car').value)/hpd)+' d'; };
+  q('ny-tot').oninput=eq; q('ny-car').oninput=eq; eq();
+  q('ny-later').onclick=async()=>{ await DB.set('yearSnooze', todayStr()); modal.remove(); };
+  q('ny-ok').onclick=async()=>{
+    cfgArchive={...cfgArchive, [from]:{...cfg}};
+    cfg={...cfg, year:to, totalHours:parseH(q('ny-tot').value)||cfg.totalHours, carriedHours:Math.max(0,parseH(q('ny-car').value)),
+         carriedDeadline1:q('ny-d1').value||'', carriedDeadline2:q('ny-d2').value||''};
+    await DB.set('cfgArchive', cfgArchive); await DB.set('cfg', cfg);
+    modal.remove();
+    calY=cfg.year; calM = new Date().getFullYear()===cfg.year ? new Date().getMonth() : 0;
+    loadSettingsUI(); updateOverview(); renderCal();
+    toast(`🎆 Sledovaný rok ${to}`);
+  };
+}
+async function undoNewYear(){
+  const y=cfg.year-1, prev=cfgArchive[y];
+  if(!prev) return;
+  if(!confirm(`Vrátit nastavení roku ${y}? Nastavení roku ${cfg.year} se zahodí, dny v kalendáři zůstanou.`)) return;
+  cfg={...cfg, ...prev};
+  const a={...cfgArchive}; delete a[y]; cfgArchive=a;
+  await DB.set('cfgArchive', cfgArchive); await DB.set('cfg', cfg);
+  calY=cfg.year; loadSettingsUI(); updateOverview(); renderCal();
+  toast(`↩ Zpět na rok ${y}`);
+}
+
 // ── Tabs ───────────────────────────────────────────────────────────────────
 function showTab(name,el){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
@@ -1387,6 +1464,7 @@ function checkVacationDay() {
   const [savedE, savedC, savedS, savedH, savedL, savedSh] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays'), DB.get('hours'), DB.get('hoursLog'), DB.get('shifts')]);
   if (savedL) hoursLog = savedL;
   if (savedSh) shifts = savedSh;
+  const savedA = await DB.get('cfgArchive'); if (savedA) cfgArchive = savedA;
   if (savedE) entries = savedE;
   if (savedC) cfg = {...cfg, ...savedC};
   if (savedS != null) sickDays = savedS;
@@ -1398,6 +1476,7 @@ function checkVacationDay() {
   updateOverview();
   renderCal();
   setTimeout(checkVacationDay, 800);
+  maybeOfferNewYear();
   cloudInit();
 })();
 
