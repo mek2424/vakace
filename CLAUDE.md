@@ -1,120 +1,109 @@
-# Předání session — Vakace: PWA nasazená (Hodiny, nemoc v kalendáři, sick days, přenesená přednostně) (11. 12. 2026)
+# Předání session — Vakace: PWA na GitHub Pages hotová a ověřená, další krok lepší ukládání dat (11. 12. 2026)
 
-**ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
-
-Stav 11. 12. 2026: větev `main` = `pwa` = PWA nasazená na telefonu (`index.html` v kořeni; původní Capacitor verze je v historii, commit `54cf504`). Hodiny nasazeny (merge `hodiny` → `main`), Mek potvrdil, že na telefonu fungují. Nemoc v kalendáři (9A) nasazena, Mek potvrdil („nemoc sedí“). Sick days nárok (10A) nasazen. Přenesená dovolená přednostně (11A) nasazena; na telefonu zatím neověřeno. GitHub: https://github.com/mek2424/vakace (veřejné). Pages: https://mek2424.github.io/vakace/ . Pages běží z `main` (8A). Nasazení = fast-forward merge větve do `main` + push, jen na Mekovo „nasaď“. **Mek potvrdil 11. 12.: PWA na telefonu běží, import dat z APK přes schránku se povedl.** (Session nesmí zakládat repa ani zapínat Pages přes API.)
-
----
+**ČTI JAKO PRVNÍ.** Předávka podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem (nepřidávat další).
 
 ## Kde to začalo
-Mek (Čech, testuje na reálném Androidu, není vývojář, chce návody „po bodech pro úplné začátečníky“) chtěl počítadlo dovolené. Zaměstnavatel vede dovolenou v **hodinách**, Mek ji chce vidět ve **dnech**, hodiny jen malé v závorce. Vývoj: jednoduchý tracker → mobilní PWA s IndexedDB → tmavý styl Frutiger Aero / Webcore / XP → APK přes Capacitor 6. APK je postavené a běží na Mekově telefonu. Poslední požadavek: kompletní předávka pro Claude Code.
+Mek (Čech, není vývojář, testuje na reálném Androidu, často z telefonu) má počítadlo dovolené „Vakace“. Zaměstnavatel vede dovolenou v hodinách, Mek ji chce vidět ve dnech. Aplikace byla Capacitor APK; v této session se převedla na PWA na GitHub Pages a přibyly Hodiny (hlídání výkazu), nemoc v kalendáři, roční nárok sick days a přednostní čerpání přenesené dovolené. Vše nasazeno a Mekem ověřeno na telefonu. Mek chce teď řešit **lepší ukládání dat**.
 
 ## Pravidla komunikace a vzhledu
-### Komunikace
-1. Jen česky, přímo, věcně. Návody pro Meka krok za krokem (Windows, PowerShell).
-2. Měnit jen to, co Mek zmínil. Odstraněné věci nevracet (viz níže).
-3. Upřímnost před uklidňováním. Když se spletu (stalo se u přepočtu nároku), přiznat to.
-4. Při nejednoznačnosti se zeptat, netipovat. Mek před zápisem do kódu rád odpovídá na krátké otázky s variantami.
-5. Doporučení k ověření: Mek testuje sám na telefonu a posílá screenshoty; číst je pozorně.
+### Komunikace (obecná pravidla Meka, platí napříč projekty)
+- Česky, věcně, krátce. Bez omáčky, bez chválení, bez opakování.
+- Mek pracuje z telefonu: každá závěrečná zpráva stojí sama o sobě (co se stalo, co je vidět kde, otázka přímo v textu). Žádné „viz výše“.
+- Odkazy celé a klikací. Čísla, verze a velikosti přesně. Jedna zpráva = jeden jasný stav: nahoře výsledek, pod tím podrobnosti, na konci otázka.
+- Když něco trvá, jednou větou napsat, co právě děláš.
+- **Číslované otázky** průběžně přes projekt (poslední použité číslo: **11**). Každá má možnosti A/B/C, každá dělá něco jiného, u každé poctivá nevýhoda, na konci doporučení. Mek odpovídá písmenem („12A“). Dvojznačná nebo volná odpověď → zeptat se znovu. Mek má rád klikací dotazník (AskUserQuestion, max 4 otázky, doporučená volba první).
+- Ptát se jen na to, co rozhoduje; drobnosti rozhodnout sám a vypsat v „Co jsem určil sám“.
+- Návody pro Meka po bodech pro úplné začátečníky (Windows, telefon Android, Chrome).
+
+### Postup práce
+- **Nejdřív probrat, pak stavět.** U výpočtů a logiky nejdřív návrh ke schválení. Větší novinku ukázat jako klikací náhled (artifact).
+- Po malých kolech; každé kolo v samostatné větvi.
+- **Nasazení jen na výslovné „nasaď“.** Souhlas s jedním krokem neplatí pro další.
+- Neměnit víc, než je potřeba. Odstraněné věci nevracet.
+- Ověřovat (Playwright v kontejneru), psát jen ověřené. Poctivě říct, co prošlo, co selhalo, co je neověřené. Kriticky upozornit na slabý nápad.
+- Mazání a rušení s možností vrátit / s potvrzením.
 
 ### Vzhled (platí napořád)
-- Tmavý večerní Frutiger Aero, skleněné karty, písma Nunito + Comfortaa, CSS proměnné (`--text2 #9ecce0`, `--text3 #5a8faa`, zesvětlené kvůli čitelnosti).
-- Velký kruh (230 px, číslo 72 px) se zbývajícími dny; malý čtvereček/chip s nemocenskou.
-- **Dny primárně, hodiny malé v závorce.** Desetinná **čárka**, max 2 desetinná místa, koncové nuly pryč (`fmtD`).
-- Text popupu na dovolené (doslovně): „Vypni to. Neřeš to. Užívej.“ / „Debílku, seš na 🏝️ Vakaci!“ / „Klepni kamkoliv a zavři tuhle appku 🤙“. Zobrazuje se na dny `taken` včetně dneška.
-- Název aplikace obsahuje emoji palmy (Vakace).
+- Tmavý večerní Frutiger Aero, skleněné karty (`.glass`), písma Nunito + Comfortaa, CSS proměnné (`--text2 #9ecce0`, `--text3 #5a8faa`, `--aqua #00c8f0`, `--green #40d060`, `--orange #ffaa30`, `--red #ff5050`).
+- Velký kruh (230 px, číslo 72 px) se zbývajícími dny.
+- **Dny primárně, hodiny malé v závorce.** Desetinná čárka, max 2 desetinná místa, koncové nuly pryč (`fmtD`).
+- Show, don't tell: stav ikonou, barvou, štítkem, ne větami. Nové prvky skládat z existujících komponent.
+- Popup na den `taken` (doslovně): „Vypni to. Neřeš to. Užívej.“ / „Debílku, seš na 🏝️ Vakaci!“ / „Klepni kamkoliv a zavři tuhle appku 🤙“.
+- Název obsahuje emoji palmy (🏝️ Vakace).
 
 ### Co Mek výslovně odstranil (NEVRACET)
-- Půlden dovolené.
-- Nastavení „Upozornit pod X dní“ v UI (pole `si-alert` zůstalo, viz otevřené).
-- Právní info box v Nastavení.
-- **Celé propojení s kalendářem** (export .ics, Google Calendar, Web Share): „necháme to jednoduchým počítadlem“.
+- Půlden dovolené. Právní info box v Nastavení. Celé propojení s kalendářem (export .ics, Google Calendar, Web Share). Nastavení „Upozornit pod X dní“ (pole `si-alert` v kódu ale zůstalo).
 
-## PWA (větev `pwa`, rozhodnutí 4A: PWA nahradí APK)
-| soubor | popis |
-|---|---|
-| `index.html` | aplikace; oproti `main` jen: odkaz na manifest, ikony, lokální `fonts/fonts.css` místo Google Fonts, registrace `sw.js` na konci skriptu |
-| `manifest.webmanifest` | `short_name` Vakace, `start_url`/`scope` `./`, standalone, portrait, barvy #0d2a42 |
-| `sw.js` | cache `vakace-v1` (12 souborů); stránka network-first, ostatní cache-first. **Při každé změně zvýšit `VERZE`.** |
-| `icons/` | `icon-180/192/512.png` z `ic_launcher` 192 px (512 je zvětšená, mírně měkčí), `maskable-512.png` = foreground na černé |
-| `fonts/` | Nunito + Comfortaa (variabilní woff2, subsety latin + latin-ext) |
-| `README.md` | návod pro Meka: GitHub Pages, instalace na plochu, přenos dat z APK, aktualizace |
-Hosting: GitHub Pages z kořene větve; zdarma jen u veřejného repa. Ověřeno v Chromiu (Playwright): SW aktivní, 12 souborů v cache, písma lokálně, offline načtení i uložení dne do IndexedDB funguje, žádné chyby konzole, žádné externí požadavky. Na telefonu ověřeno Mekem.
-Data PWA a APK jsou v telefonu oddělená → přenos přes Export (schránka) → v PWA Nastavení › „📋 Ze schránky“ (otázka 7A: `importFromClipboard()` = okno s `textarea#import-ta`, tlačítko čte `navigator.clipboard.readText()`, jinak ruční vložení; společná `applyImport(text)` i pro soubor). Ověřeno v Chromiu: export → schránka → import v čisté instanci přenese dny i nemoc; neplatný text = „❌ Chyba importu“, okno zůstane. `sw.js` VERZE = `vakace-v2`.
+## Aplikace — kde co je
+Repo **https://github.com/mek2424/vakace** (veřejné). GitHub Pages z větve `main`, kořen: **https://mek2424.github.io/vakace/**. Nasazení = fast-forward merge pracovní větve do `main` + push (až po „nasaď“). Session NESMÍ zakládat repa ani měnit Pages přes API a nedosáhne na `mek2424.github.io` (proxy) → živý web neověří, ověřuje Mek.
 
-Náhled záložky Hodiny (odpovědi 1A náhled, 2A jen aktuální měsíc): https://claude.ai/artifact/AFYHFwe8nrQaXpe7ZMmaxe — vstupy převod z minula, fond, odpracováno; dovolená z kalendáře (d, h); nemoc ± (d, h); výsledek zeleně/červeně „chybí ti X h“. Čeká na Mekovy komentáře.
+Větev `main` @ `5f81b29` před tímto předáním (ověřeno `git ls-remote`); commit s tímto předáním je hned po něm. Staré větve `pwa`, `hodiny`, `nemoc`, `sickdays`, `prenesena` jsou sloučené (lze smazat). Původní Capacitor verze je v historii, commit `54cf504`.
 
-## Aplikace — kde co je (popis platí pro `main`; v `pwa` je `src/index.html` → `index.html`)
-Jednosouborová aplikace (vanilla JS/CSS, bez buildu) zabalená do Capacitor 6 (`@capacitor/core`, `@capacitor/android`, `@capacitor/cli` ^6.0.0). `appId cz.vakace.app`, `appName Vakace`, `webDir src`, `androidScheme https`, `backgroundColor #0d2a42`.
+| soubor | velikost | popis |
+|---|---|---|
+| `index.html` | 59 942 B, 1080 ř. | celá aplikace (vanilla HTML/CSS/JS, bez buildu) |
+| `sw.js` | 1 480 B | service worker, `const VERZE = 'vakace-v6'`; stránka network-first, ostatní cache-first. **Při každé změně aplikace zvýšit VERZE.** |
+| `manifest.webmanifest` | 584 B | Vakace, `start_url`/`scope` `./`, standalone, #0d2a42 |
+| `icons/` | | `icon-180/192/512.png`, `maskable-512.png` (512 zvětšené z 192, mírně měkčí) |
+| `fonts/` | | Nunito + Comfortaa woff2 (latin, latin-ext) + `fonts.css` — fungují offline |
+| `README.md` | 2 653 B | návod pro Meka: Pages, instalace na plochu, přenos z APK, aktualizace |
+| `CLAUDE.md` | | toto předání |
 
-### Soubory v balíčku
-| soubor | popis |
-|---|---|
-| `src/index.html` | NEJNOVĚJŠÍ aplikace (46 153 B, 873 ř.) = `outputs/vakace.html` |
-| `package.json`, `capacitor.config.json`, `README.md` | Capacitor projekt (README je starší, popisuje první postup) |
-| `res-icons/` | ikony palmového ostrova: `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}` (ic_launcher, ic_launcher_round, ic_launcher_foreground), `mipmap-anydpi-v26/ic_launcher*.xml` (adaptivní), `values/ic_launcher_background.xml` (#000000) |
-Mek je už zkopíroval do `android\app\src\main\res\` a potvrdil.
-
-### Struktura `src/index.html`
-- Tři záložky: Přehled (`sc-overview`), Kalendář (`sc-cal`), Nastavení (`sc-settings`). `#app` je obsahuje; `alerts-wrap` je hned pod hlavičkou, pak banner prošlých, kruh, karty, přenesená dovolená, chip nemocenské, progress. Lišta `.tabs` dole.
-- Pole Nastavení: `si-total`, `si-hpd`, `si-year`, `si-carried`, `si-cdead1`, `si-cdead2`, `si-alert`; tlačítko Uložit, export/import/smazat, `s-equiv` (živý přepočet); Uložit i v kalendáři (`saveFromCal`).
-- `cfg` default: `{totalHours:160, hoursPerDay:8, year:<aktuální>, carriedHours:0, carriedDeadline1:'', carriedDeadline2:'', alertDaysBefore:30}`.
-- Úložiště: IndexedDB `vakace-v2`, store `kv` (keyPath `k`), klíče `entries` (`{"RRRR-MM-DD":"taken"|"planned"}`), `cfg`, `sickDays`.
-- Svátky: `easterSunday(y)` (anonymní gregoriánský algoritmus) + pevné dny, `czechHolidays(y)`, `getHolidays(y)` s cache.
-- `todayStr()` používá LOKÁLNÍ čas (dřív UTC, bylo to chyba).
-- `compute()`: `totalD = totalHours/hoursPerDay`, `carriedD = carriedHours/hoursPerDay`; přenesené hodiny propadnou, až když je POSLEDNÍ nastavený termín před dneškem (`carriedExpired`); záznamy se filtrují podle `cfg.year`.
-- `toggleDay(d)`: `taken` když `d <= todayStr()`, jinak `planned`; druhé klepnutí smaže.
-- `updateOverview()`: upozornění na termíny fází přenesené dovolené (v rámci `alertDaysBefore`; červené při ≤ 14 dnech, jinak oranžové), upozornění „vše vyčerpáno“.
-- `showVacPopup()` staví popup dynamicky (inline styly, z-index 999999, `document.body.appendChild`), zavře se klepnutím. Volá se přes `checkVacationDay()` po `setTimeout(..., 800)` na konci Init.
-- `exportData()`: celoobrazovkové okno s `textarea#export-ta` + „Kopírovat do schránky“ + „Zavřít“. `importData()`: FileReader nad JSON `{entries, cfg, sickDays}`.
-- Kalendář varuje, když prohlížený rok ≠ `cfg.year` (`cal-year-warn`).
+### Struktura `index.html`
+- 4 záložky: Přehled `sc-overview`, Kalendář `sc-cal`, Hodiny `sc-hours`, Nastavení `sc-settings`; `showTab(name, el)`.
+- **Úložiště:** IndexedDB `vakace-v2`, store `kv` (keyPath `k`), objekt `DB` (`open/get/set/del`). Klíče:
+  - `entries` = `{"RRRR-MM-DD": "taken"|"planned"|"sick"}`
+  - `cfg` = `{totalHours, hoursPerDay, year, carriedHours, carriedDeadline1, carriedDeadline2, alertDaysBefore, sickAllowance}` (výchozí `sickAllowance` 4)
+  - `sickDays` = starý počet nemoci bez data (dřív zadávaný ±); na Přehledu odkaz „z toho N bez data ✕“ → `clearLegacySick()`
+  - `hours` = `{month:'RRRR-MM', prev, fond, work}` (texty, čárka i tečka)
+- **Kalendář** `toggleDay(d)`: nic → `taken` (dnes/minulost) nebo `planned` (budoucnost) → `sick` → nic. Víkendy a svátky (`czechHolidays`, `easterSunday`) se nedají klepnout.
+- **`compute()`**: přenesená dovolená se čerpá **přednostně** (11A): `taken` do posledního termínu ji ubírají → `carriedLeftH`; s `planned` → `carriedAtRiskH`; po termínu propadne jen nevyčerpaná část `carriedLostH`. Záznamy filtrovány podle `cfg.year`.
+- **`updateOverview()`**: kruh, karty, karta přenesené („✓ vyčerpáno“ / „zbývá X d (Y h)“ / „✕ propadlo“), chip sick days „použito / nárok“ + proužek, červeně „vyčerpáno“ (`.sick-chip.over`), upozornění (přenesená jen při `carriedAtRiskH > 0`); na konci volá `updateHours()`.
+- **Hodiny**: `rollHours`, `computeHours`, `updateHours`, `loadHoursUI`, `hoursInput`. Převod do příštího = převod z minula + odpracováno + dovolená (taken+planned v měsíci × hoursPerDay) + nemoc (sick v měsíci × hoursPerDay) − fond. Zeleně ≥ 0, červeně „chybí ti X h“; bez fondu „—“. Nový měsíc: výsledek minulého → `prev`, ostatní vynulovat.
+- **Záloha**: `exportData()` (okno s `textarea#export-ta`, kopírovat do schránky; JSON `{entries, cfg, sickDays, hours}`), `importData()` (soubor), `importFromClipboard()` (okno `textarea#import-ta`, čte schránku, jinak ruční vložení), společná `applyImport(text)`. `clearAll()` maže entries, sickDays, hours (cfg ne).
+- `showVacPopup()` dynamicky (inline styly), volá ho `checkVacationDay()` 800 ms po startu.
 
 ## Co se rozhodlo a nasadilo
-- **Capacitor APK**, ne čisté PWA: Mek chtěl „plnohodnotnou aplikaci“. Data žijí ve WebView telefonu — **odinstalace APK data smaže**. APK podepsané jiným debug klíčem (jiný počítač) nejde nainstalovat přes staré → před tím zálohovat JSON.
-- **Popup jen dynamicky v JS**: přepínání CSS tříd (`display`/`visibility`/`opacity`) ve WebView nefungovalo (zkoušeno 4×); fungovalo až vytvoření prvku v JS s inline styly. Potvrzeno Mekem („pop up funguje“).
-- **Export JSON přes modální okno s textarea a kopírováním do schránky**: `navigator.share`, data-URI a blob download ve WebView nefungují. Po poslední změně na telefonu NEOVĚŘENO.
-- **Notifikace přes Web Notification API nefungují** v APK → tlačítko odstraněno, upozornění jsou jen uvnitř aplikace (nahoře pod hlavičkou).
-- **`#app` bez `overflow:hidden`**, `.screen` má padding-bottom `calc(var(--tab) + env(safe-area-inset-bottom,0px) + 24px)`.
-- **Výchozí stav: dnes NENÍ dovolená** (Mek chtěl, aby v defaultu nebyla).
-- Referenční čísla zaměstnavatele (testovací data pro kontrolu): hoursPerDay **7,75**; nárok = 194 h letošní + 77,25 h přenesená = **271,25 h**; zbývá 100,75 h = 271,25 − 170,5 h (22 dní × 7,75). Zaměstnavatel přenesené hodiny k 30. 6. nepropadl, proto fáze 2 = 31. 12. 2026. Aplikace ukazovala 20 vyčerpaných dnů (5 taken + 15 planned) → v kalendáři chyběly pravděpodobně 2 dny dovolené.
+- PWA nahradila APK (4A) — aktualizace bez Android Studia. Data APK a PWA jsou oddělená; Mek je přenesl přes Export → schránka → „📋 Ze schránky“ (7A), ověřeno.
+- Repo veřejné kvůli Pages zdarma (6A); `pwa` sloučena do `main`, Pages z `main` (8A).
+- Písma lokálně (offline).
+- Hodiny: náhled https://claude.ai/artifact/AFYHFwe8nrQaXpe7ZMmaxe schválen (1A náhled, 2A jen aktuální měsíc); nasazeno, ověřeno.
+- Nemoc jen v kalendáři (9A), ± tlačítka odstraněna; nasazeno, ověřeno („nemoc sedí“).
+- Roční nárok sick days v Nastavení `si-sick` (0 = nesledovat), na Přehledu „2 / 4“ + proužek (10A); nasazeno, ověřeno.
+- Přenesená dovolená přednostně (11A); nasazeno, ověřeno („funguje“).
+- Mekova čísla (hpd 7,75): nárok 33 d = 255,75 h, z toho přeneseno 77,25 h (termín fáze 2 = 31. 12. 2026), čerpáno 20 d, plánováno 5 d, zbývá 8 d (62 h), sick days 4/4.
 
 ## Klíčové dokumenty pro další session
-1. `CLAUDE.md` (tento dokument; v projektu `claude/vakace-predani-session.md`).
-2. `src/index.html` (v projektu `claude/vakace-index.html`).
-3. `res-icons/` — ikony.
-4. Vzor formátu předávky: `claude/trener-predani-session.md`, `claude/SKILL-session-handoff.md` v projektu „Aplikace“.
+1. `CLAUDE.md` v repu `mek2424/vakace` (toto předání; v projektu na claude.ai má být jako `claude/vakace-predani-session.md`).
+2. `index.html` — hlavně objekt `DB`, `exportData`, `applyImport`, `importFromClipboard` a Init na konci skriptu (místo, kde se řeší ukládání).
+3. `README.md` — návod pro Meka (při změně ukládání aktualizovat oddíl o záloze).
+4. `sw.js` — při každé změně zvýšit `VERZE`.
 
 ## Běžící stav
 - Procesy na pozadí, naplánované úlohy: žádné.
-- Rozpracovaná práce: žádná. Kód „Hodiny“ nebyl psán.
-- **Dočasné:** prostředí session bylo resetováno, pracovní složka `/home/claude` je prázdná; spolehlivě přežívá jen `/mnt/user-data/outputs/` (`vakace.html`, `vakace-icons-complete.zip`, `vakace-capacitor.zip` = STARÝ index.html, `dovolena.html` a `dovolena-tracker.jsx` = zastaralé rané verze).
-- Mekovo prostředí: Windows, PowerShell (kvůli npm skriptům `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`), projekt `C:\Users\tomho\OneDrive\Plocha\vakace-capacitor\vakace-capacitor` (ZIP se rozbalil o úroveň hlouběji), Android projekt v podsložce `android\`. Android Studio; Gradle 8.2.1 nesnese JBR 21 → nastaven JDK 17 (Eclipse Temurin 17.0.18) v Settings > Build Tools > Gradle. Sestavení: Build > Generate App Bundles or APKs > Generate APKs. Aktualizace: nahradit `src/index.html`, `npx cap sync android`, znovu sestavit, nainstalovat APK.
-- Neznámé: zda je APK v Mekově telefonu stejné jako `src/index.html`.
+- Rozpracovaná práce: žádná, `main` čistý a pushnutý.
+- Dočasné: lokální klon této session `/home/user/vakace/repo` a scratchpad zaniknou; vše podstatné je na GitHubu. Náhled Hodin (artifact) zůstává.
 
 ## Ověření, že všechno sedí
-Spustit nad `src/index.html`:
-- Vytáhnout obsah `<script>` do souboru a `node --check` → bez chyby.
-- Počet `<div` a `</div>` v `<body>`: 141 / 141.
-- Počty značek: `function showVacPopup` = 1; `export-ta` = 2; `exportToGcal`, `requestNotifPermission`, `scheduleNotifCheck`, `halfDaysEnabled` = 0 (správně odstraněno).
-- Mrtvé zbytky (jen CSS / nevolané): `notif-btn` 2, `law-card` 2, `cal-gcal-btn` 2, `function spawnBubbles` 1 (odkazuje na neexistující `#vp-bubbles`, nikdy se nevolá).
-- `getElementById` bez `id` v HTML: pouze `vac-popup` (vzniká dynamicky) a `vp-bubbles` (mrtvý kód).
-- Na telefonu: Přehled ukáže kruh s dny; Kalendář vybere den; na den `taken` vyskočí popup.
+- `git ls-remote https://github.com/mek2424/vakace` → `refs/heads/main` = commit s tímto předáním (rodič `5f81b29`).
+- Vytáhnout `<script>` z `index.html` a `node --check` → bez chyby.
+- `<div` / `</div>` v HTML části (od `<body>` po `<script>`): 179 / 179.
+- Počty: `function showVacPopup` 1, `export-ta` 2, `import-ta` 2, `function rollHours` 1, `function clearLegacySick` 1, `changeSick` 0, `changeHoursSick` 0.
+- `sw.js` obsahuje `vakace-v6`.
+- Na telefonu (ověřuje Mek): 4 záložky, karta přenesené „✓ vyčerpáno“, sick days „4 / 4 VYČERPÁNO“, Hodiny počítají nemoc z kalendáře.
 
 ## Odložené a otevřené
-- **Mekova poznámka „pro příště: lépe vyřešit ukládání dat“.** Dnes data žijí jen v IndexedDB prohlížeče na telefonu (smazání dat webu / odinstalace = ztráta, záloha jen ručním Exportem). Možnosti k probrání: `navigator.storage.persist()` (prohlížeč data nesmaže sám), připomínka zálohy, automatická záloha do cloudu (Google Disk / Firebase, vyžaduje přihlášení). Nejdřív návrh s variantami, nic nestavět bez souhlasu.
-- **Sick days nárok (10A) — NASAZENO.** `cfg.sickAllowance` (výchozí 4, pole `si-sick` v Nastavení › Základní nárok, 0 = nesledovat). Chip na Přehledu: „použito / nárok“ + oranžový proužek; při vyčerpání `.sick-chip.over` červeně + „vyčerpáno“ (nad nárok „vyčerpáno · o N víc“). `sw.js` VERZE `vakace-v5`. Ověřeno v Chromiu (2/4, 4/4, 5/4, 0, uložení).
-- **Přenesená dovolená přednostně (11A) — NASAZENO, na telefonu neověřeno.** `compute()`: dny `taken` v `cfg.year` do posledního termínu ubírají přenesenou jako první → `carriedLeftH`; s `planned` do termínu → `carriedAtRiskH`; po termínu propadne jen nevyčerpaná část (`carriedLostH`, počítá taken+planned do termínu), nárok se sníží jen o ni (dřív o celé přenesené). Karta: „✓ vyčerpáno“ / „zbývá X d (Y h)“ (+„· naplánováno ✓“) + řádky termínů jen když zbývá / „✕ propadlo“. Upozornění na termín jen při `carriedAtRiskH > 0`, s počtem hodin. Banner prošlé jen při `carriedLostH > 0`. Mek byl upozorněn ověřit u mzdové, že se přenesená opravdu čerpá první, a nesoulad letošního nároku 178,5 h vs. dříve 194 h. `sw.js` VERZE `vakace-v6`. Ověřeno v Chromiu 5 scénářů (Mekův = ✓ vyčerpáno, bez upozornění, zbývá 8 d).
-- **Otázka 11 — podklad:** Mekův screenshot: nárok 33 d = 255,75 h (hpd 7,75), z toho přeneseno 77,25 h → letošní 178,5 h (pozor: dřív uváděl 194 h — ověřit), čerpáno 20 d (155 h), plánováno 5 d, zbývá 8 d (62 h), fáze 2 = 31. 12. Aplikace upozorňuje na expiraci, i když 155 h > 77,25 h; neví, co se čerpá dřív. Návrh: počítat přenesenou jako čerpanou přednostně (karta „vyčerpáno ✓“ / „zbývá X h do 31. 12.“, upozornění jen když zbývá).
-- **Nemoc v kalendáři (9A) — NASAZENO, ověřeno Mekem.** Mekovi vadila nemoc na dvou místech. Kalendář: klepnutí nic → dovolená (`taken`/`planned`) → `sick` (oranžová `.cd.sick`, legenda „Nemoc“, info text upraven) → nic. Přehled: chip bez ±, číslo = `sick` dny v `cfg.year` + `sickDays` (starý počet bez data); je-li `sickDays` > 0, pod chipem odkaz „z toho N bez data ✕“ → `clearLegacySick()` s potvrzením ho vynuluje. Hodiny: nemoc = `sick` dny v `hours.month`, bez ±; `hours.sick` se už nepoužívá. Funkce `changeSick`, `changeHoursSick` odstraněny. `sw.js` VERZE `vakace-v4`. Ověřeno v Chromiu: prosincový scénář s nemocí 9.–10. 12. v kalendáři = −3 h; přehled sčítá kalendář + staré; vynulování starých funguje; bez chyb.
-- **Hodiny — nasazeno, na telefonu ověřeno.** Mek náhled schválil („hodiny jsou ok“). Kód: obrazovka `sc-hours`, 4. tab ⏱️ (tabs padding 2px 10px, aby se 4 vešly), funkce `rollHours/computeHours/updateHours/loadHoursUI/hoursInput/changeHoursSick`; IndexedDB klíč `hours` = `{month:'RRRR-MM', prev, fond, work (texty, čárka i tečka), sick (dny v měsíci, NEZÁVISLÉ na ročním chipu nemoci)}`; dovolená = počet `taken`+`planned` v měsíci × hoursPerDay; `updateHours()` volá `updateOverview()`. Nový měsíc: výsledek minulého → `prev`, fond/odpracováno/nemoc na nulu. Export/Import nese i `hours`; Smazat vše maže i `hours`. Bez vyplněného fondu výsledek „—“. `sw.js` VERZE `vakace-v3`. Ověřeno v Chromiu: prosincový scénář (9 + 112 + 5 d dovolené + 2 d nemoci − 178,25, hpd 7,75) = −3 h „chybí ti 3 h“; reload drží data; změna v kalendáři přepočítá; export→import přenese; přechod měsíce funguje; bez chyb konzole.
-- Původní záznam: čtvrtá záložka „Hodiny“ hlídající výkaz zaměstnavatele. Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Psát až po připomínkách k náhledu. Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
-- Kontext k Hodinám (Mek: „šéf nás hrotí, abych měl na konci roku v kolonce Převod do příštího období 0 nebo kladné číslo“). Listopad: fond 162,75, odpracováno 152,00, omluvené 7,75, rozdíl −3,00, převod 12,00 → 9,00 (svátek 17. 11. se nezapočetl). Prosinec: fond 178,25 (23 × 7,75), odpracováno 112,00, omluvené 15,50, převod z minula 9,00. Scénář 9.–10. 12. nemoc + 28.–30. 12. dovolená: součet 166,25, rozdíl −12,00, **převod do příštího = −3,00 h**; kdyby systém započetl svátky 24./25. 12. (15,50 h), vyjde +12,50 h. Předpoklad: nemoc se píše jako 7,75 h jako dovolená. Řešení: 3 h navíc (ne přesčas) nebo zjistit u mzdové, proč svátky nezapočítává.
-- **Systémové notifikace** (horní lišta, cca 2× měsíc + připomenutí termínu) nikdy nedoručeny; vyžaduje `@capacitor/local-notifications`. Mek je původně chtěl.
-- **Export JSON** na telefonu neověřen; správně přes Capacitor Filesystem + Share.
-- ~~Písma z CDN~~ — v `pwa` vyřešeno (lokální `fonts/`).
-- **Mrtvý kód k úklidu:** `spawnBubbles`, CSS `.notif-btn`, `.cal-gcal-btn`, `.law-card`.
-- **Přechod roku 2027:** žádný automatický přenos; Mek musí ručně změnit rok a zadat přenesené hodiny a termíny.
-- Pole `si-alert` (alertDaysBefore) v UI dál existuje, přestože Mek „Upozornit pod X dní“ nechápal; případně ověřit, zda je ještě viditelné.
+- **Otevřené — lepší ukládání dat (Mek: „lépe vyřešit ukládání dat“, chce řešit jako další).** Dnes vše jen v IndexedDB Chromu v telefonu; smazání dat webu / odinstalace = ztráta; záloha jen ručním Exportem. Možnosti k návrhu jako otázka 12 (A/B/C s nevýhodami):
+  - `navigator.storage.persist()` — prohlížeč data sám nesmaže; malá změna, nechrání před ručním smazáním.
+  - Připomínka zálohy (např. 1× měsíčně) — nic nového nepotřebuje, ale stále ruční.
+  - Automatická záloha / synchronizace do cloudu (Google Disk, Firebase, GitHub Gist…) — nejbezpečnější, vyžaduje přihlášení a víc práce; repo je veřejné, žádné klíče do kódu.
+  - Kombinace (persist + připomínka hned, cloud později).
+- Otevřené — mzdová: čerpá se přenesená dovolená opravdu první? Letošní nárok 178,5 h (v Nastavení) vs. dříve uváděných 194 h?
+- Otevřené — Hodiny: zaměstnavatel nezapočítal svátek 17. 11.; prosinec vychází −3 h, se svátky 24./25. 12. by bylo +12,50 h. Mek měl zjistit u mzdové.
+- Odložené — systémové notifikace (horní lišta): v PWA by šly přes Notification API / push, v PWA nikdy nezkoušeno.
+- Odložené — přechod na rok 2027: žádný automatický přenos (Mek ručně změní rok, přenesené hodiny a termíny).
+- Odložené — mrtvý kód k úklidu: `spawnBubbles`, CSS `.notif-btn`, `.cal-gcal-btn`, `.law-card`; pole `si-alert`.
+- Odložené — staré větve na GitHubu (`pwa`, `hodiny`, `nemoc`, `sickdays`, `prenesena`) lze smazat.
 
 ## Kde pokračovat
-Čeká se na Mekovo ověření 11A na telefonu (karta „✓ vyčerpáno“, bez upozornění) a odpověď mzdové (pořadí čerpání, nárok 178,5 vs 194 h). Potom návrh lepšího ukládání dat (poslední číslo otázky = 11).
+Navrhnout Mekovi otázku 12 k lepšímu ukládání dat (varianty výše s nevýhodami a doporučením) a bez jeho odpovědi nic nestavět.
