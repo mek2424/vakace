@@ -122,6 +122,11 @@ body::before{
 .sick-sublbl{font-size:11px;color:var(--text2);font-weight:600;}
 .sick-legacy{background:none;border:none;color:var(--text3);font-size:11px;font-weight:700;font-family:'Nunito',sans-serif;cursor:pointer;padding:2px 0;text-decoration:underline;}
 .sick-count{font-family:'Comfortaa',cursive;font-size:22px;font-weight:700;color:var(--orange);min-width:32px;text-align:right;white-space:nowrap;}
+/* Záloha chip */
+.bk-chip{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 18px 10px;padding:10px 14px;cursor:pointer;}
+.bk-chip .bk-val{font-family:'Comfortaa',cursive;font-size:15px;font-weight:700;color:var(--green);white-space:nowrap;}
+.bk-chip.warn .bk-val{color:var(--orange);}
+.bk-chip.warn{border-color:rgba(255,170,48,.35);}
 .sbtn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.15);cursor:pointer;font-size:20px;font-weight:900;font-family:'Nunito',sans-serif;display:flex;align-items:center;justify-content:center;transition:all .12s;background:rgba(255,255,255,.08);color:var(--text);}
 .sbtn:active{transform:scale(.84);background:rgba(255,255,255,.16);}
 
@@ -318,6 +323,14 @@ body::before{
    <div class="sick-over" id="sick-over" style="display:none"></div>
   </div>
 
+  <div class="bk-chip glass" id="bk-chip" onclick="saveBackupFile()">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="sick-emoji" id="bk-icon">💾</div>
+      <div class="sick-label">Záloha</div>
+    </div>
+    <div class="bk-val" id="bk-val">—</div>
+  </div>
+
   <div class="prog-wrap">
     <div class="prog-card glass">
       <div class="prog-head">
@@ -480,10 +493,13 @@ body::before{
     <div class="ssec-title">📦 Záloha na disk</div>
   </div>
   <div class="action-row">
+    <button class="act-btn" onclick="saveBackupFile()">💾 Uložit zálohu</button>
+  </div>
+  <div class="action-row" style="padding-top:0">
     <button class="act-btn" onclick="exportData()">⬇ Export</button>
     <button class="act-btn" onclick="document.getElementById('file-imp').click()">⬆ Import</button>
     <button class="act-btn" onclick="importFromClipboard()">📋 Ze schránky</button>
-    <input type="file" id="file-imp" accept=".json" style="display:none" onchange="importData(event)">
+    <input type="file" id="file-imp" accept=".txt,.json,text/plain,application/json" style="display:none" onchange="importData(event)">
   </div>
   <div class="action-row" style="padding-top:0">
     <button class="act-btn danger" onclick="clearAll()">🗑 Smazat vše</button>
@@ -515,9 +531,38 @@ const DB = {
     });
   },
   get(k){ return new Promise((res,rej)=>{ const r=this.db.transaction('kv','readonly').objectStore('kv').get(k); r.onsuccess=()=>res(r.result?r.result.v:null); r.onerror=()=>rej(r.error); }); },
-  set(k,v){ return new Promise((res,rej)=>{ const tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').put({k,v}); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); },
-  del(k){ return new Promise((res,rej)=>{ const tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+  set(k,v){ return new Promise((res,rej)=>{ const tx=this.db.transaction('kv','readwrite'); const st=tx.objectStore('kv'); st.put({k,v}); if(DATA_KEYS.includes(k)) st.put({k:'backup',v:markChanged()}); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); },
+  del(k){ return new Promise((res,rej)=>{ const tx=this.db.transaction('kv','readwrite'); const st=tx.objectStore('kv'); st.delete(k); if(DATA_KEYS.includes(k)) st.put({k:'backup',v:markChanged()}); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
 };
+
+// ── Záloha do souboru ─────────────────────────────────────────────────────
+// backup = {savedAt, changedAt} (ISO). Změna dat → changedAt; uložení souboru → savedAt.
+const DATA_KEYS = ['entries','cfg','sickDays','hours'];
+const BACKUP_WARN_DAYS = 7;
+let backup = {savedAt:null, changedAt:null};
+function markChanged(){ backup = {...backup, changedAt:new Date().toISOString()}; return backup; }
+async function saveBackupFile(){
+  const json = JSON.stringify({entries, cfg, sickDays, hours}, null, 2);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], {type:'text/plain'}));
+  a.download = `vakace-zaloha-${todayStr()}.txt`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  backup = {...backup, savedAt:new Date().toISOString()};
+  await DB.set('backup', backup);
+  updateBackupChip();
+  toast('💾 Záloha uložena do Stažených');
+}
+function updateBackupChip(){
+  const chip=document.getElementById('bk-chip'), val=document.getElementById('bk-val');
+  const {savedAt, changedAt} = backup;
+  const ageDays = savedAt ? Math.floor((Date.now()-new Date(savedAt))/86400000) : null;
+  const hasData = Object.keys(entries).length>0;
+  const unsaved = hasData && !!changedAt && (!savedAt || changedAt > savedAt);
+  chip.classList.toggle('warn', unsaved && (ageDays===null || ageDays>=BACKUP_WARN_DAYS));
+  val.textContent = ageDays===null ? 'nikdy' : ageDays===0 ? 'dnes' : ageDays===1 ? 'včera' : `před ${ageDays} dny`;
+  document.getElementById('bk-icon').textContent = (savedAt && !unsaved) ? '✅' : '💾';
+}
 
 // ── Dynamic Czech public holidays ─────────────────────────────────────────
 function easterSunday(y) {
@@ -728,6 +773,7 @@ function updateOverview() {
   });
   document.getElementById('alerts-wrap').innerHTML=alerts.map(a=>`<div class="al ${a.cls}">${a.msg}</div>`).join('');
   updateHours();
+  updateBackupChip();
 }
 
 // ── Calendar ───────────────────────────────────────────────────────────────
@@ -1057,6 +1103,11 @@ function checkVacationDay() {
 // ── Init ───────────────────────────────────────────────────────────────────
 (async () => {
   await DB.open();
+  // Požádat Chrome, aby data appky sám nemazal (u nainstalované PWA obvykle povolí bez dotazu)
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
+  const savedB = await DB.get('backup');
+  if (savedB) backup = savedB;
+  else if (await DB.get('entries')) backup = {savedAt:null, changedAt:new Date().toISOString()}; // data z doby před zálohou do souboru
   const [savedE, savedC, savedS, savedH] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays'), DB.get('hours')]);
   if (savedE) entries = savedE;
   if (savedC) cfg = {...cfg, ...savedC};

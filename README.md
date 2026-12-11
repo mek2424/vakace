@@ -51,4 +51,10 @@ Data APK a PWA jsou v telefonu oddělená, samy se nepřenesou.
 2. V `sw.js` zvyš číslo v řádku `const VERZE = 'vakace-v1';` (např. na `vakace-v2`).
 3. Na telefonu aplikaci zavři a otevři (při připojení k internetu). Napoprvé se může ukázat ještě stará verze, po dalším otevření nová.
 
-**Pozor:** Nemaž v Chromu „data webu“ pro tuto adresu — smazala by se i dovolená. Zálohuj přes Export.
+**Pozor:** Nemaž v Chromu „data webu“ pro tuto adresu — smazala by se i dovolená. Appka požádá Chrome, aby data sám nemazal, ale ruční smazání to nezastaví.
+
+## Záloha
+1. **Přehled → karta 💾 Záloha** (nebo **Nastavení → 💾 Uložit zálohu**) → stáhne se soubor `vakace-zaloha-RRRR-MM-DD.txt` do složky **Stažené**.
+2. Karta ukazuje, kdy byla poslední záloha. **Oranžově** = máš neuložené změny a záloha je starší než 7 dní (nebo žádná). ✅ = vše zálohované.
+3. Soubor si občas nahraj na Google Disk nebo pošli e-mailem — ve Stažených zmizí se ztrátou telefonu.
+4. Obnova: **Nastavení → ⬆ Import** → vyber soubor `.txt` (nebo starší `.json`).
