@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d2a42">
+<title>🏝️ Vakace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Comfortaa:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --aqua:    #00c8f0;
+  --green:   #40d060;
+  --glass:   rgba(255,255,255,0.07);
+  --glass-b: rgba(255,255,255,0.18);
+  --text:    #eef6ff;
+  --text2:   #9ecce0;   /* was #80b8d0 — brighter */
+  --text3:   #5a8faa;   /* was #406880 — brighter */
+  --orange:  #ffaa30;
+  --red:     #ff5050;
+  --tab:     64px;
+  --r:       18px;
+}
+html,body{height:100%;font-family:'Nunito',system-ui,sans-serif;color:var(--text);}
+body{
+  background:linear-gradient(170deg,#061825 0%,#0a2a40 18%,#0d3858 35%,#0e4060 52%,#0d3828 72%,#0a2818 88%,#081808 100%);
+  background-attachment:fixed;min-height:100vh;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 20% 10%,rgba(0,160,220,.20) 0%,transparent 42%),
+    radial-gradient(circle at 82% 6%, rgba(0,200,180,.12) 0%,transparent 35%),
+    radial-gradient(circle at 60% 80%,rgba(40,180,80,.14) 0%,transparent 40%),
+    radial-gradient(circle at 50% 40%,rgba(0,180,240,.06) 0%,transparent 55%);
+}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:430px;margin:0 auto;position:relative;}
+.screen{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:calc(var(--tab) + env(safe-area-inset-bottom, 0px) + 24px);display:none;position:relative;z-index:1;-webkit-overflow-scrolling:touch;}
+.screen.active{display:block;}
+.screen::-webkit-scrollbar{display:none;}
+
+/* Glass */
+.glass{
+  background:var(--glass);
+  backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);
+  border:1px solid var(--glass-b);border-radius:var(--r);
+  box-shadow:0 4px 24px rgba(0,0,0,.25),0 1px 0 rgba(255,255,255,.10) inset;
+  position:relative;overflow:hidden;
+}
+.glass::after{content:'';position:absolute;top:0;left:0;right:0;height:44%;background:linear-gradient(to bottom,rgba(255,255,255,.09),transparent);border-radius:var(--r) var(--r) 0 0;pointer-events:none;}
+
+/* Tabs */
+.tabs{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:430px;height:var(--tab);
+  background:rgba(8,24,40,.88);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-top:1px solid rgba(0,180,230,.22);box-shadow:0 -2px 20px rgba(0,0,0,.40);
+  display:flex;align-items:flex-start;justify-content:space-around;
+  padding-top:10px;padding-bottom:env(safe-area-inset-bottom,0px);z-index:100;
+}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:2px 22px;transition:all .2s;}
+.tab .ti{font-size:22px;transition:transform .2s;line-height:1.2;}
+.tab .tl{font-size:10px;font-weight:800;letter-spacing:.4px;color:var(--text3);text-transform:uppercase;transition:color .15s;}
+.tab.active .tl{color:var(--aqua);}
+.tab.active .ti{transform:scale(1.15);}
+
+/* ── OVERVIEW ── */
+.ov-head{padding:52px 20px 4px;display:flex;align-items:center;justify-content:space-between;}
+.ov-app{font-family:'Comfortaa',cursive;font-size:22px;font-weight:700;}
+.ov-year{font-size:13px;font-weight:800;color:var(--text2);letter-spacing:.5px;}
+
+/* Expired banner */
+.expired-banner{
+  margin:8px 18px 0;padding:14px 16px;border-radius:16px;
+  background:rgba(255,40,40,.18);border:2px solid rgba(255,60,60,.55);
+  color:#ff8080;font-size:13px;font-weight:700;line-height:1.6;display:none;
+}
+.expired-banner.show{display:block;}
+.expired-banner-title{font-size:15px;font-weight:900;color:#ff5050;margin-bottom:4px;}
+
+/* Ring */
+.ring-wrap{display:flex;justify-content:center;padding:10px 20px 8px;}
+.ring-box{position:relative;width:230px;height:230px;}
+.ring-box svg{transform:rotate(-90deg);filter:drop-shadow(0 0 20px rgba(0,200,240,.28));}
+.ring-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:160px;}
+.ring-num{font-family:'Comfortaa',cursive;font-size:72px;font-weight:700;color:#fff;line-height:1;letter-spacing:-2px;}
+.ring-lbl{font-size:14px;font-weight:800;color:var(--aqua);letter-spacing:.3px;margin-top:4px;}
+.ring-hrs{font-size:13px;color:var(--text2);margin-top:3px;font-weight:700;}
+.ring-total{font-size:12px;color:var(--text3);margin-top:1px;font-weight:600;}
+
+/* Stat cards */
+.stat-row{display:flex;gap:8px;padding:0 18px 10px;}
+.sc{flex:1;padding:12px 8px;text-align:center;}
+.sc-val{font-family:'Comfortaa',cursive;font-size:22px;font-weight:700;line-height:1.1;}
+.sc-lbl{font-size:11px;font-weight:800;letter-spacing:.3px;color:var(--text2);text-transform:uppercase;margin-top:3px;}
+.sc-sub{font-size:11px;color:var(--text2);margin-top:2px;font-weight:600;}
+
+/* Carried */
+.carried-wrap{padding:0 18px 10px;}
+.carried-card{padding:12px 15px;display:flex;align-items:center;gap:12px;}
+.carried-icon{font-size:24px;flex-shrink:0;}
+.carried-title{font-size:11px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;}
+.carried-val{font-family:'Comfortaa',cursive;font-size:18px;font-weight:700;color:var(--aqua);margin-top:1px;}
+.carried-dead{font-size:12px;font-weight:700;margin-top:3px;line-height:1.6;}
+
+/* Sick chip */
+.sick-chip{display:flex;align-items:center;gap:10px;margin:0 18px 10px;padding:10px 14px;justify-content:space-between;}
+.sick-emoji{font-size:18px;}
+.sick-label{font-size:12px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;}
+.sick-sublbl{font-size:11px;color:var(--text2);font-weight:600;}
+.sick-count{font-family:'Comfortaa',cursive;font-size:22px;font-weight:700;color:var(--orange);min-width:32px;text-align:center;}
+.sbtn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.15);cursor:pointer;font-size:20px;font-weight:900;font-family:'Nunito',sans-serif;display:flex;align-items:center;justify-content:center;transition:all .12s;background:rgba(255,255,255,.08);color:var(--text);}
+.sbtn:active{transform:scale(.84);background:rgba(255,255,255,.16);}
+
+/* Progress */
+.prog-wrap{padding:0 18px 12px;}
+.prog-card{padding:14px 15px;}
+.prog-head{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--text2);margin-bottom:9px;}
+.prog-track{background:rgba(255,255,255,.06);border-radius:100px;height:12px;overflow:hidden;display:flex;box-shadow:inset 0 2px 4px rgba(0,0,0,.3);}
+.prog-t{height:100%;border-radius:100px;background:linear-gradient(to right,#30e080,#00c8f0);transition:width .55s cubic-bezier(.4,0,.2,1);position:relative;}
+.prog-t::after{content:'';position:absolute;top:2px;left:3px;right:3px;height:42%;background:rgba(255,255,255,.30);border-radius:100px;}
+.prog-p{height:100%;border-radius:100px;background:linear-gradient(to right,#6090e8,#4070d0);transition:width .55s cubic-bezier(.4,0,.2,1);position:relative;}
+.prog-p::after{content:'';position:absolute;top:2px;left:3px;right:3px;height:42%;background:rgba(255,255,255,.22);border-radius:100px;}
+.prog-leg{display:flex;gap:14px;margin-top:9px;flex-wrap:wrap;}
+.leg{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text2);font-weight:600;}
+.leg-d{width:10px;height:10px;border-radius:3px;}
+
+/* Alerts */
+.alerts-wrap{padding:0 18px 4px;display:flex;flex-direction:column;gap:8px;}
+.alerts-wrap:empty{display:none;}
+.al{padding:14px 16px;border-radius:16px;font-size:14px;font-weight:700;line-height:1.6;}
+.al-o{background:rgba(255,140,0,.22);border:2px solid rgba(255,160,30,.60);color:#ffe080;}
+.al-r{background:rgba(180,0,0,.40);border:2px solid rgba(255,60,60,.70);color:#ffcccc;}
+.al-b{background:rgba(0,200,240,.14);border:2px solid rgba(0,200,240,.40);color:var(--aqua);}
+
+/* Notif btn */
+.notif-btn{display:block;margin:0 18px 10px;width:calc(100% - 36px);background:rgba(0,200,240,.10);border:1px solid rgba(0,200,240,.25);border-radius:13px;padding:11px;font-size:13px;font-weight:800;color:var(--aqua);font-family:'Nunito',sans-serif;cursor:pointer;text-align:center;transition:background .15s;}
+.notif-btn:active{background:rgba(0,200,240,.18);}
+
+/* ── CALENDAR ── */
+.cal-head{padding:52px 18px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.cal-nav{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--glass-b);border-radius:13px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:24px;color:var(--text);transition:background .12s;flex-shrink:0;}
+.cal-nav:active{background:rgba(255,255,255,.14);}
+.cal-save-btn{background:linear-gradient(to bottom,#00c8f0,#0090c0);border:none;border-radius:12px;padding:0 14px;height:44px;font-size:13px;font-weight:800;font-family:'Nunito',sans-serif;color:#fff;cursor:pointer;transition:opacity .15s;white-space:nowrap;box-shadow:0 3px 12px rgba(0,180,220,.30),0 1px 0 rgba(255,255,255,.25) inset;position:relative;overflow:hidden;flex-shrink:0;}
+.cal-save-btn::after{content:'';position:absolute;top:0;left:0;right:0;height:48%;background:rgba(255,255,255,.22);border-radius:12px 12px 0 0;pointer-events:none;}
+.cal-save-btn:active{opacity:.8;}
+.cal-gcal-btn{background:rgba(66,133,244,.15);border:1px solid rgba(66,133,244,.35);border-radius:12px;padding:0 12px;height:44px;font-size:12px;font-weight:800;font-family:'Nunito',sans-serif;color:#8ab4f8;cursor:pointer;white-space:nowrap;flex-shrink:0;display:flex;align-items:center;gap:4px;}
+.cal-gcal-btn:active{background:rgba(66,133,244,.25);}
+.cal-month{text-align:center;flex:1;}
+.cal-mname{font-family:'Comfortaa',cursive;font-size:22px;font-weight:700;color:var(--text);}
+.cal-myear{font-size:12px;color:var(--text2);font-weight:700;margin-top:1px;}
+.cal-year-warn{margin:0 16px 10px;padding:10px 14px;border-radius:12px;background:rgba(255,160,30,.12);border:1px solid rgba(255,160,30,.30);font-size:12px;font-weight:700;color:#ffd070;display:none;}
+.cal-year-warn.show{display:block;}
+
+.cal-dnames{display:grid;grid-template-columns:repeat(7,1fr);padding:0 14px;margin-bottom:4px;}
+.cal-dn{text-align:center;font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--text3);padding:5px 0;text-transform:uppercase;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:0 12px;}
+.cd{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;font-weight:600;color:var(--text3);position:relative;transition:all .12s;user-select:none;}
+.cd.work{cursor:pointer;color:var(--text);}
+.cd.work:active{transform:scale(.84);}
+.cd.today{box-shadow:0 0 0 2px var(--aqua);color:var(--aqua);font-weight:900;}
+.cd.taken{background:linear-gradient(145deg,#30d870,#00b8e0);color:#fff;font-weight:800;box-shadow:0 3px 10px rgba(0,180,230,.30);}
+.cd.taken::after{content:'';position:absolute;top:2px;left:3px;right:3px;height:44%;background:rgba(255,255,255,.28);border-radius:9px;pointer-events:none;}
+.cd.planned{background:rgba(80,130,220,.22);color:#a0c0ff;border:1.5px solid rgba(80,130,220,.45);font-weight:800;}
+.cd.weekend{color:rgba(150,100,100,.6);}
+.cd.holiday{color:rgba(255,80,80,.5);}
+.hday-dot{position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:var(--red);}
+
+.cal-info{margin:14px 16px 0;padding:12px 14px;border-radius:14px;background:rgba(0,200,240,.07);border:1px solid rgba(0,200,240,.18);}
+.cal-info-title{font-size:11px;font-weight:900;color:var(--aqua);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.cal-info-text{font-size:13px;color:var(--text2);font-weight:600;line-height:1.7;}
+.cal-info-text strong{color:var(--text);}
+.cal-leg{padding:10px 16px 6px;display:flex;flex-wrap:wrap;gap:8px;}
+.cl{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text2);font-weight:600;}
+.cl-b{width:14px;height:14px;border-radius:5px;flex-shrink:0;}
+
+/* ── SETTINGS ── */
+.s-head{padding:52px 20px 18px;}
+.s-app{font-family:'Comfortaa',cursive;font-size:26px;font-weight:700;}
+.s-sub{font-size:14px;color:var(--text2);margin-top:3px;font-weight:600;}
+.ssec{padding:0 18px 14px;}
+.ssec-title{font-size:11px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--aqua);margin-bottom:8px;padding-left:2px;}
+.s-card{overflow:hidden;}
+.s-row{padding:13px 15px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.06);}
+.s-row:last-child{border-bottom:none;}
+.s-lbl{font-size:14px;font-weight:700;color:var(--text);}
+.s-hint{font-size:12px;color:var(--text2);margin-top:3px;font-weight:600;line-height:1.5;}
+.s-inp{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);border-radius:10px;color:var(--text);font-size:15px;font-family:'Nunito',sans-serif;font-weight:700;padding:8px 10px;width:100px;text-align:right;transition:border-color .15s;flex-shrink:0;}
+.s-inp:focus{outline:none;border-color:var(--aqua);}
+.s-inp.wide{width:134px;font-size:13px;text-align:left;}
+.s-inp::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.6);}
+.s-equiv{margin:0 18px 14px;padding:12px 14px;background:rgba(0,200,240,.10);border-radius:13px;border:1px solid rgba(0,200,240,.22);font-size:14px;color:var(--text2);font-weight:700;line-height:1.6;}
+.s-equiv b{color:var(--aqua);}
+.save-btn{display:block;margin:0 18px 14px;width:calc(100% - 36px);background:linear-gradient(to bottom,#00c8f0,#0090c0);border:none;border-radius:15px;padding:16px;font-size:16px;font-weight:800;font-family:'Nunito',sans-serif;color:#fff;cursor:pointer;position:relative;overflow:hidden;box-shadow:0 4px 20px rgba(0,180,220,.35),0 1px 0 rgba(255,255,255,.28) inset;letter-spacing:.3px;transition:opacity .15s;}
+.save-btn::after{content:'';position:absolute;top:0;left:0;right:0;height:50%;background:rgba(255,255,255,.22);border-radius:15px 15px 0 0;pointer-events:none;}
+.save-btn:active{opacity:.8;}
+.action-row{display:flex;gap:8px;padding:0 18px 12px;}
+.act-btn{flex:1;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-b);border-radius:13px;padding:12px 6px;font-size:12px;font-weight:800;color:var(--text);font-family:'Nunito',sans-serif;cursor:pointer;text-align:center;transition:background .12s;}
+.act-btn:active{background:rgba(255,255,255,.12);}
+.act-btn.danger{color:var(--red);border-color:rgba(255,60,60,.25);}
+.law-card{margin:0 18px 32px;padding:14px 15px;font-size:13px;line-height:1.8;color:var(--text2);font-weight:600;}
+.law-card strong{color:var(--aqua);}
+
+/* Toast */
+.toast{position:fixed;bottom:calc(var(--tab)+12px);left:50%;transform:translateX(-50%) translateY(10px);background:rgba(0,180,220,.90);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.30);color:#fff;padding:10px 22px;border-radius:100px;font-size:14px;font-weight:800;z-index:200;opacity:0;transition:all .25s ease;pointer-events:none;white-space:nowrap;box-shadow:0 4px 18px rgba(0,180,220,.30);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+<!-- ══ OVERVIEW ══ -->
+<div class="screen active" id="sc-overview">
+  <div class="ov-head">
+    <div class="ov-app">🏝️ Vakace</div>
+    <div class="ov-year" id="ov-year">2026</div>
+  </div>
+
+  <!-- Expired carried banner -->
+  <div class="expired-banner" id="expired-banner">
+    <div class="expired-banner-title">🚨 Přenesená dovolená expirovala!</div>
+    <div id="expired-banner-text"></div>
+  </div>
+
+  <!-- Alerts — hned pod headerem, vždy viditelné -->
+  <div class="alerts-wrap" id="alerts-wrap"></div>
+
+  <div class="ring-wrap">
+    <div class="ring-box">
+      <svg width="230" height="230" viewBox="0 0 230 230">
+        <circle cx="115" cy="115" r="100" fill="none" stroke="rgba(0,180,220,.12)" stroke-width="14"/>
+        <circle id="ring-arc" cx="115" cy="115" r="100" fill="none"
+          stroke="#00c8f0" stroke-width="14" stroke-linecap="round"
+          stroke-dasharray="628.3" stroke-dashoffset="628.3"/>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-num" id="ring-num">—</div>
+        <div class="ring-lbl">zbývá dní</div>
+        <div class="ring-hrs" id="ring-hrs">— hodin</div>
+        <div class="ring-total" id="ring-total"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="sc glass">
+      <div class="sc-val" id="s-taken" style="color:var(--green)">—</div>
+      <div class="sc-lbl">Čerpáno</div>
+      <div class="sc-sub" id="s-taken-h">— h</div>
+    </div>
+    <div class="sc glass">
+      <div class="sc-val" id="s-planned" style="color:#90b8ff">—</div>
+      <div class="sc-lbl">Plánováno</div>
+      <div class="sc-sub" id="s-planned-h">— h</div>
+    </div>
+    <div class="sc glass">
+      <div class="sc-val" id="s-total" style="color:var(--text2)">—</div>
+      <div class="sc-lbl">Nárok</div>
+      <div class="sc-sub" id="s-total-h">— h</div>
+    </div>
+  </div>
+
+  <div class="carried-wrap" id="carried-wrap" style="display:none">
+    <div class="carried-card glass">
+      <div class="carried-icon">🔄</div>
+      <div class="carried-info">
+        <div class="carried-title">Přeneseno z loňska</div>
+        <div class="carried-val" id="carried-val">—</div>
+        <div class="carried-dead" id="carried-dead"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sick-chip glass">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="sick-emoji">🤒</div>
+      <div>
+        <div class="sick-label">Sick days</div>
+        <div class="sick-sublbl">dní nemoci letos</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button class="sbtn" onclick="changeSick(-1)">−</button>
+      <div class="sick-count" id="sick-num">0</div>
+      <button class="sbtn" onclick="changeSick(1)">+</button>
+    </div>
+  </div>
+
+  <div class="prog-wrap">
+    <div class="prog-card glass">
+      <div class="prog-head">
+        <span id="prog-lbl">0 z 0 dní</span>
+        <span id="prog-pct" style="font-weight:900">0 %</span>
+      </div>
+      <div class="prog-track">
+        <div class="prog-t" id="prog-t" style="width:0%"></div>
+        <div class="prog-p" id="prog-p" style="width:0%"></div>
+      </div>
+      <div class="prog-leg">
+        <div class="leg"><div class="leg-d" style="background:linear-gradient(to right,#30e080,#00c8f0)"></div>Čerpáno</div>
+        <div class="leg"><div class="leg-d" style="background:linear-gradient(to right,#6090e8,#4070d0)"></div>Plánováno</div>
+        <div class="leg"><div class="leg-d" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)"></div>Zbývá</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ CALENDAR ══ -->
+<div class="screen" id="sc-cal">
+  <div class="cal-head">
+    <button class="cal-nav" onclick="chMon(-1)">‹</button>
+    <div class="cal-month">
+      <div class="cal-mname" id="cal-mn">—</div>
+      <div class="cal-myear" id="cal-my">—</div>
+    </div>
+    <button class="cal-nav" onclick="chMon(1)">›</button>
+  </div>
+  <div class="action-row" style="padding:0 18px 10px;">
+    <button class="save-btn" style="margin:0;width:100%;padding:12px 16px;font-size:14px;border-radius:13px" onclick="saveFromCal()">💾 Uložit</button>
+  </div>
+
+  <div class="cal-year-warn" id="cal-year-warn"></div>
+
+  <div class="cal-dnames">
+    <div class="cal-dn">Po</div><div class="cal-dn">Út</div>
+    <div class="cal-dn">St</div><div class="cal-dn">Čt</div>
+    <div class="cal-dn">Pá</div>
+    <div class="cal-dn" style="color:rgba(255,120,120,.45)">So</div>
+    <div class="cal-dn" style="color:rgba(255,120,120,.45)">Ne</div>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+
+  <div class="cal-info glass" style="margin:14px 16px 0">
+    <div class="cal-info-title">ℹ️ Jak to funguje</div>
+    <div class="cal-info-text">
+      Aplikace pozná, co je za den:<br>
+      • <strong style="color:var(--green)">Čerpáno</strong> — klepneš na den <strong>dnes nebo v minulosti</strong><br>
+      • <strong style="color:#a0c0ff">Naplánováno</strong> — klepneš na den <strong>v budoucnosti</strong><br>
+      Klepnutí znovu označení odstraní.<br>
+      Víkendy a státní svátky jsou automaticky přeskočeny.
+    </div>
+  </div>
+  <div class="cal-leg">
+    <div class="cl"><div class="cl-b" style="background:linear-gradient(145deg,#30d870,#00b8e0)"></div>Čerpáno</div>
+    <div class="cl"><div class="cl-b" style="background:rgba(80,130,220,.22);border:1.5px solid rgba(80,130,220,.45)"></div>Naplánováno</div>
+    <div class="cl"><div class="cl-b" style="border:2px solid var(--aqua);background:transparent"></div>Dnes</div>
+    <div class="cl" style="color:rgba(255,80,80,.7)">● Státní svátek</div>
+  </div>
+</div>
+
+<!-- ══ SETTINGS ══ -->
+<div class="screen" id="sc-settings">
+  <div class="s-head">
+    <div class="s-app">🏝️ Vakace</div>
+    <div class="s-sub">Přizpůsob si aplikaci</div>
+  </div>
+
+  <div class="ssec">
+    <div class="ssec-title">☀️ Základní nárok</div>
+    <div class="s-card glass">
+      <div class="s-row">
+        <div><div class="s-lbl">Celkový nárok</div><div class="s-hint">Hodiny dovolené za rok (zákonné min. 160 h = 4 týdny)</div></div>
+        <input class="s-inp" type="number" id="si-total" value="160" min="40" max="800" step="1" oninput="updEq()">
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Hodin za den</div><div class="s-hint">Délka tvého pracovního dne — slouží jen k přepočtu na dny</div></div>
+        <input class="s-inp" type="number" id="si-hpd" value="8" min="1" max="12" step="0.25" oninput="updEq()">
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Sledovaný rok</div><div class="s-hint">Kalendářní rok, který aplikace sleduje</div></div>
+        <input class="s-inp" type="number" id="si-year" value="2026" min="2020" max="2040">
+      </div>
+    </div>
+  </div>
+  <div class="s-equiv" id="s-equiv">≈ <b>20 dní</b> pracovního volna <span style="color:var(--text3);font-size:12px">(160 h ÷ 8 h/den)</span></div>
+
+  <div class="ssec">
+    <div class="ssec-title">🔄 Přenesená dovolená z loňska</div>
+    <div class="s-card glass">
+      <div class="s-row">
+        <div><div class="s-lbl">Přeneseno hodin</div><div class="s-hint">Hodiny, které ti zbyly z předchozího roku a přešly do letošního. Po expiraci deadlinu se automaticky nezapočítávají.</div></div>
+        <input class="s-inp" type="number" id="si-carried" value="0" min="0" max="400" step="0.25" oninput="updEq()">
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Fáze 1 — deadline</div><div class="s-hint">Do kdy musíš vyčerpat část přenesené dovolené (zeptej se na HR — bývá 30. 6.)</div></div>
+        <input class="s-inp wide" type="date" id="si-cdead1">
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Fáze 2 — deadline</div><div class="s-hint">Druhý termín pro zbytek přenesené dovolené (bývá 31. 12.)</div></div>
+        <input class="s-inp wide" type="date" id="si-cdead2">
+      </div>
+    </div>
+  </div>
+
+  <div class="ssec">
+    <div class="ssec-title">🔔 Upozornění na deadliny</div>
+    <div class="s-card glass">
+      <div class="s-row">
+        <div><div class="s-lbl">Upozornit X dní před</div><div class="s-hint">Varování se zobrazí, když zbývá méně než tento počet dní do deadline čerpání přenesené dovolené</div></div>
+        <input class="s-inp" type="number" id="si-alert" value="30" min="1" max="120">
+      </div>
+    </div>
+  </div>
+
+  <button class="save-btn" onclick="saveSettings()">💾 Uložit nastavení</button>
+
+  <div class="ssec">
+    <div class="ssec-title">📦 Záloha na disk</div>
+  </div>
+  <div class="action-row">
+    <button class="act-btn" onclick="exportData()">⬇ Export</button>
+    <button class="act-btn" onclick="document.getElementById('file-imp').click()">⬆ Import</button>
+    <input type="file" id="file-imp" accept=".json" style="display:none" onchange="importData(event)">
+  </div>
+  <div class="action-row" style="padding-top:0">
+    <button class="act-btn danger" onclick="clearAll()">🗑 Smazat vše</button>
+  </div>
+
+</div>
+
+<!-- ══ TABS ══ -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('overview',this)"><div class="ti">📊</div><div class="tl">Přehled</div></div>
+  <div class="tab" onclick="showTab('cal',this)"><div class="ti">📅</div><div class="tl">Kalendář</div></div>
+  <div class="tab" onclick="showTab('settings',this)"><div class="ti">⚙️</div><div class="tl">Nastavení</div></div>
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── IndexedDB ──────────────────────────────────────────────────────────────
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res,rej) => {
+      const r = indexedDB.open('vakace-v2',1);
+      r.onupgradeneeded = e => e.target.result.createObjectStore('kv',{keyPath:'k'});
+      r.onsuccess = e => { this.db=e.target.result; res(); };
+      r.onerror   = () => rej(r.error);
+    });
+  },
+  get(k){ return new Promise((res,rej)=>{ const r=this.db.transaction('kv','readonly').objectStore('kv').get(k); r.onsuccess=()=>res(r.result?r.result.v:null); r.onerror=()=>rej(r.error); }); },
+  set(k,v){ return new Promise((res,rej)=>{ const tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').put({k,v}); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); },
+  del(k){ return new Promise((res,rej)=>{ const tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }
+};
+
+// ── Dynamic Czech public holidays ─────────────────────────────────────────
+function easterSunday(y) {
+  // Anonymous Gregorian algorithm
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4;
+  const f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
+  const h=(19*a+b-d-g+15)%30;
+  const i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7;
+  const m=Math.floor((a+11*h+22*l)/451);
+  const month=Math.floor((h+l-7*m+114)/31);
+  const day=((h+l-7*m+114)%31)+1;
+  return new Date(y,month-1,day);
+}
+function czechHolidays(y) {
+  const easter = easterSunday(y);
+  const add = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+  const fmt = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return new Set([
+    `${y}-01-01`,
+    fmt(add(easter,-2)),  // Velký pátek
+    fmt(add(easter, 1)),  // Velikonoční pondělí
+    `${y}-05-01`,
+    `${y}-05-08`,
+    `${y}-07-05`,
+    `${y}-07-06`,
+    `${y}-10-28`,
+    `${y}-11-17`,
+    `${y}-12-24`,
+    `${y}-12-25`,
+    `${y}-12-26`,
+  ]);
+}
+// Cache holidays per year
+const holidayCache = {};
+function getHolidays(y) {
+  if (!holidayCache[y]) holidayCache[y] = czechHolidays(y);
+  return holidayCache[y];
+}
+
+const MONTHS = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+function ds(y,m,d){ return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function isWE(s){ const d=new Date(s).getDay(); return d===0||d===6; }
+function isWork(s){ const y=parseInt(s); return !isWE(s)&&!getHolidays(y).has(s); }
+function todayStr(){
+  const d=new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtD(n){
+  const num=Number(n);
+  if (Number.isInteger(num)) return String(num);
+  // up to 2 decimal places, strip trailing zeros, comma separator
+  return num.toFixed(2).replace(/\.?0+$/,'').replace('.',',');
+}
+function fmtDate(s){ if(!s)return''; const[y,m,d]=s.split('-'); return `${d}.${m}.${y}`; }
+function daysUntil(s){ if(!s)return null; return Math.ceil((new Date(s)-new Date(todayStr()))/86400000); }
+
+// ── State ──────────────────────────────────────────────────────────────────
+let entries  = {};
+let sickDays = 0;
+let cfg = {
+  totalHours:160, hoursPerDay:8, year:new Date().getFullYear(),
+  carriedHours:0, carriedDeadline1:'', carriedDeadline2:'',
+  alertDaysBefore:30,
+};
+let calY = new Date().getFullYear();
+let calM = new Date().getMonth();
+
+// ── Compute — excludes expired carried ────────────────────────────────────
+function compute() {
+  const hpd     = cfg.hoursPerDay || 8;
+  const totalD  = cfg.totalHours / hpd;
+  const td      = todayStr();
+
+  // Carried: exclude if ALL deadlines have passed
+  let carriedD = (cfg.carriedHours || 0) / hpd;
+  let carriedExpired = false;
+  const deadlines = [cfg.carriedDeadline1, cfg.carriedDeadline2].filter(Boolean);
+  if (deadlines.length > 0) {
+    const lastDeadline = deadlines.sort().at(-1);
+    if (lastDeadline < td) {
+      carriedD      = 0;
+      carriedExpired = true;
+    }
+  }
+
+  const grandD  = totalD + carriedD;
+  const yr      = String(cfg.year);
+  let takenD=0, plannedD=0;
+  Object.entries(entries).filter(([d])=>d.startsWith(yr)).forEach(([,v])=>{
+    if      (v==='taken')   takenD+=1;
+    else if (v==='planned') plannedD+=1;
+  });
+  const usedD  = takenD+plannedD;
+  const remD   = Math.max(0, grandD-usedD);
+  return { totalD, carriedD, carriedExpired, grandD, takenD, plannedD, usedD, remD,
+           remH: remD*hpd, takenH: takenD*hpd, plannedH: plannedD*hpd, hpd };
+}
+
+// ── Update Overview ────────────────────────────────────────────────────────
+function updateOverview() {
+  const C   = compute();
+  const circ= 628.3; // 2π*100
+  const uf  = C.grandD>0 ? Math.min(1,C.usedD/C.grandD) : 0;
+  const arc = document.getElementById('ring-arc');
+  arc.style.stroke          = uf>=.9?'#ff5050':uf>=.7?'#ffaa30':'#00c8f0';
+  arc.style.strokeDasharray = `${uf*circ} ${circ}`;
+  arc.style.strokeDashoffset= '0';
+
+  document.getElementById('ov-year').textContent   = cfg.year;
+  document.getElementById('ring-num').textContent  = fmtD(C.remD);
+  document.getElementById('ring-hrs').textContent  = fmtD(C.remH)+' h';
+  document.getElementById('ring-total').textContent= 'z '+fmtD(C.grandD)+' dní celkem';
+
+  document.getElementById('s-taken').textContent    = fmtD(C.takenD)+'d';
+  document.getElementById('s-taken-h').textContent  = fmtD(C.takenH)+' h';
+  document.getElementById('s-planned').textContent  = fmtD(C.plannedD)+'d';
+  document.getElementById('s-planned-h').textContent= fmtD(C.plannedH)+' h';
+  document.getElementById('s-total').textContent    = fmtD(C.grandD)+'d';
+  document.getElementById('s-total-h').textContent  = fmtD(C.grandD*C.hpd)+' h';
+
+  // Expired banner
+  const eb = document.getElementById('expired-banner');
+  const ebt= document.getElementById('expired-banner-text');
+  if (C.carriedExpired && cfg.carriedHours > 0) {
+    const lostD = (cfg.carriedHours/C.hpd);
+    ebt.textContent = `Přenesená dovolená ${fmtD(lostD)} dní (${fmtD(cfg.carriedHours)} h) již není platná — deadline vypršel. Tyto hodiny se nezapočítávají do tvého nároku.`;
+    eb.classList.add('show');
+  } else {
+    eb.classList.remove('show');
+  }
+
+  // Carried card
+  const cw = document.getElementById('carried-wrap');
+  if (cfg.carriedHours > 0) {
+    cw.style.display='';
+    document.getElementById('carried-val').textContent =
+      fmtD((cfg.carriedHours/C.hpd))+' dní ('+fmtD(cfg.carriedHours)+' h)'+(C.carriedExpired?' — expirováno':'');
+    document.getElementById('carried-val').style.color = C.carriedExpired ? 'var(--red)' : 'var(--aqua)';
+    const cd = document.getElementById('carried-dead');
+    const lines=[];
+    [cfg.carriedDeadline1,cfg.carriedDeadline2].forEach((dl,i)=>{
+      if(!dl)return;
+      const du=daysUntil(dl);
+      const col=du===null?'var(--text3)':du<0?'var(--red)':du<=14?'var(--red)':du<=30?'var(--orange)':'var(--text2)';
+      const msg=du===null?'':du<0?' — vypršelo':` — za ${du} dní`;
+      lines.push(`<span style="color:${col}">⏰ Fáze ${i+1}: ${fmtDate(dl)}${msg}</span>`);
+    });
+    cd.innerHTML=lines.join('<br>');
+  } else { cw.style.display='none'; }
+
+  document.getElementById('sick-num').textContent = sickDays;
+
+  // Progress
+  const tp =C.grandD>0?Math.min(100,C.takenD/C.grandD*100):0;
+  const pp =C.grandD>0?Math.min(100,C.plannedD/C.grandD*100):0;
+  const pct=tp+pp;
+  document.getElementById('prog-lbl').innerHTML=`<b>${fmtD(C.usedD)}</b> z <b>${fmtD(C.grandD)}</b> dní`;
+  const pe=document.getElementById('prog-pct');
+  pe.textContent=pct.toFixed(0)+' %';
+  pe.style.color=pct>=90?'var(--red)':pct>=70?'var(--orange)':'var(--aqua)';
+  document.getElementById('prog-t').style.width=tp+'%';
+  document.getElementById('prog-p').style.width=pp+'%';
+
+  // Alerts
+  const alerts=[];
+  if (C.remD<=0) alerts.push({cls:'al-r',msg:'🚨 Dovolená je plně vyčerpána!'});
+  [cfg.carriedDeadline1,cfg.carriedDeadline2].forEach((dl,i)=>{
+    if(!dl)return;
+    const du=daysUntil(dl);
+    if(du===null)return;
+    if(du<0 && !C.carriedExpired)
+      alerts.push({cls:'al-r',msg:`🔄 Deadline přenesené dovolené Fáze ${i+1} (${fmtDate(dl)}) vypršel!`});
+    else if(du>=0 && du<=cfg.alertDaysBefore)
+      alerts.push({cls:du<=14?'al-r':'al-o',msg:`🔄 Přenesená dovolená — Fáze ${i+1} expiruje ${fmtDate(dl)} (za ${du} dní). Nezapomeň ji vyčerpat!`});
+  });
+  document.getElementById('alerts-wrap').innerHTML=alerts.map(a=>`<div class="al ${a.cls}">${a.msg}</div>`).join('');
+}
+
+// ── Calendar ───────────────────────────────────────────────────────────────
+function renderCal() {
+  document.getElementById('cal-mn').textContent=MONTHS[calM];
+  document.getElementById('cal-my').textContent=calY;
+  const grid =document.getElementById('cal-grid');
+  grid.innerHTML='';
+  const days =new Date(calY,calM+1,0).getDate();
+  const first=(()=>{ const d=new Date(calY,calM,1).getDay(); return d===0?6:d-1; })();
+  const td   =todayStr();
+  const hols =getHolidays(calY);
+
+  // Year warning
+  const yw=document.getElementById('cal-year-warn');
+  if(calY!==cfg.year){
+    yw.textContent=`⚠️ Prohlížíš rok ${calY}, ale sledovaný rok je ${cfg.year}. Označení dní zde ovlivní data pro rok ${calY}.`;
+    yw.classList.add('show');
+  } else { yw.classList.remove('show'); }
+
+  for(let i=0;i<first;i++){ const e=document.createElement('div');e.className='cd';grid.appendChild(e); }
+  for(let day=1;day<=days;day++){
+    const d  =ds(calY,calM,day);
+    const work=isWork(d);
+    const hol =hols.has(d);
+    const we  =isWE(d);
+    const ent =entries[d];
+    const el  =document.createElement('div');
+    let cls='cd';
+    if(work) cls+=' work';
+    if(d===td) cls+=' today';
+    if     (ent==='taken')   cls+=' taken';
+    else if(ent==='planned') cls+=' planned';
+    else if(hol) cls+=' holiday';
+    else if(we)  cls+=' weekend';
+    el.className=cls;
+    el.textContent=day;
+    if(hol&&!ent){ const dot=document.createElement('div');dot.className='hday-dot';el.appendChild(dot); }
+    if(work) el.addEventListener('click',()=>toggleDay(d));
+    grid.appendChild(el);
+  }
+}
+
+function chMon(dir){
+  calM+=dir;
+  if(calM<0){calM=11;calY--;}
+  if(calM>11){calM=0;calY++;}
+  renderCal();
+}
+
+async function toggleDay(d){
+  const past=d<=todayStr();
+  if(!entries[d]) entries[d]=past?'taken':'planned';
+  else            delete entries[d];
+  await DB.set('entries',entries);
+  renderCal(); updateOverview();
+}
+
+async function saveFromCal(){
+  await DB.set('entries',entries);
+  toast('✅ Kalendář uložen');
+}
+
+// ── Sick days ──────────────────────────────────────────────────────────────
+async function changeSick(delta){
+  sickDays=Math.max(0,sickDays+delta);
+  await DB.set('sickDays',sickDays);
+  document.getElementById('sick-num').textContent=sickDays;
+}
+
+// ── Settings UI ────────────────────────────────────────────────────────────
+function updEq(){
+  const h  =parseFloat(document.getElementById('si-total').value)||160;
+  const hpd=parseFloat(document.getElementById('si-hpd').value)||8;
+  const c  =parseFloat(document.getElementById('si-carried').value)||0;
+  const totalD=(h/hpd).toFixed(2).replace(/\.?0+$/,'').replace('.',',');
+  const carriedD=(c/hpd).toFixed(2).replace(/\.?0+$/,'').replace('.',',');
+  let txt=`≈ <b>${totalD} dní</b> základního nároku <span style="color:var(--text3);font-size:12px">(${h} h ÷ ${hpd} h/den)</span>`;
+  if(c>0) txt+=`<br>+ <b>${carriedD} dní</b> přenesených <span style="color:var(--text3);font-size:12px">(${c} h ÷ ${hpd} h/den)</span>`;
+  document.getElementById('s-equiv').innerHTML=txt;
+}
+
+function loadSettingsUI(){
+  document.getElementById('si-total').value  =cfg.totalHours;
+  document.getElementById('si-hpd').value    =cfg.hoursPerDay;
+  document.getElementById('si-year').value   =cfg.year;
+  document.getElementById('si-carried').value=cfg.carriedHours||0;
+  document.getElementById('si-cdead1').value =cfg.carriedDeadline1||'';
+  document.getElementById('si-cdead2').value =cfg.carriedDeadline2||'';
+  document.getElementById('si-alert').value  =cfg.alertDaysBefore||30;
+  updEq();
+}
+
+async function saveSettings(){
+  cfg.totalHours      =parseFloat(document.getElementById('si-total').value)||160;
+  cfg.hoursPerDay     =parseFloat(document.getElementById('si-hpd').value)||8;
+  cfg.year            =parseInt(document.getElementById('si-year').value)||new Date().getFullYear();
+  cfg.carriedHours    =parseFloat(document.getElementById('si-carried').value)||0;
+  cfg.carriedDeadline1=document.getElementById('si-cdead1').value||'';
+  cfg.carriedDeadline2=document.getElementById('si-cdead2').value||'';
+  cfg.alertDaysBefore =parseInt(document.getElementById('si-alert').value)||30;
+  await DB.set('cfg',cfg);
+  calY=cfg.year; calM=new Date().getMonth();
+  updateOverview(); renderCal();
+  toast('✅ Nastavení uloženo!');
+}
+
+// ── Export/Import/Clear ────────────────────────────────────────────────────
+async function exportData(){
+  const json = JSON.stringify({entries, cfg, sickDays}, null, 2);
+  const fileName = `vakace-${todayStr()}.json`;
+
+  // Modal — spolehlivý v APK i v prohlížeči
+  const modal = document.createElement('div');
+  modal.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(0,0,0,.93);display:flex;flex-direction:column;padding:28px 20px;gap:12px;font-family:Nunito,system-ui,sans-serif';
+  modal.innerHTML = `
+    <div style="font-size:18px;font-weight:800;color:#eef6ff">💾 Export zálohy</div>
+    <div style="font-size:13px;color:#9ecce0;font-weight:600;line-height:1.7">
+      Klepni na <b style="color:#00c8f0">Kopírovat</b>, pak si obsah pošli sám sobě (Telegram, Email, Poznámky) a ulož jako <b style="color:#00c8f0">${fileName}</b>
+    </div>
+    <textarea readonly id="export-ta" style="flex:1;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:14px;color:#eef6ff;font-size:10px;font-family:monospace;padding:12px;resize:none">${json}</textarea>
+    <button id="copy-btn" style="background:linear-gradient(to bottom,#00c8f0,#0090c0);border:none;border-radius:13px;padding:15px;font-size:15px;font-weight:800;color:#fff;cursor:pointer">
+      📋 Kopírovat do schránky
+    </button>
+    <button id="close-btn" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);border-radius:13px;padding:12px;font-size:14px;font-weight:700;color:#9ecce0;cursor:pointer">
+      Zavřít
+    </button>
+  `;
+  document.body.appendChild(modal);
+
+  document.getElementById('copy-btn').addEventListener('click', ()=>{
+    const ta = document.getElementById('export-ta');
+    ta.select(); ta.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(ta.value)
+      .then(()=>{ document.getElementById('copy-btn').textContent = '✅ Zkopírováno!'; })
+      .catch(()=>{ document.getElementById('copy-btn').textContent = '⚠️ Označ vše a zkopíruj ručně'; });
+  });
+
+  document.getElementById('close-btn').addEventListener('click', ()=> modal.remove());
+}
+function importData(ev){
+  const file=ev.target.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=async e=>{
+    try{
+      const data=JSON.parse(e.target.result);
+      if(data.entries){entries=data.entries;await DB.set('entries',entries);}
+      if(data.cfg){cfg={...cfg,...data.cfg};await DB.set('cfg',cfg);loadSettingsUI();}
+      if(data.sickDays!=null){sickDays=data.sickDays;await DB.set('sickDays',sickDays);}
+      updateOverview();renderCal();toast('⬆️ Import dokončen');
+    }catch{toast('❌ Chyba importu');}
+  };
+  r.readAsText(file);ev.target.value='';
+}
+async function clearAll(){
+  if(!confirm('Opravdu smazat všechna data?'))return;
+  entries={};sickDays=0;
+  await DB.del('entries');await DB.del('sickDays');
+  updateOverview();renderCal();toast('🗑️ Data smazána');
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+function showTab(name,el){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('sc-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ── Vacation popup ─────────────────────────────────────────────────────────
+function spawnBubbles(){
+  const wrap=document.getElementById('vp-bubbles');wrap.innerHTML='';
+  [40,60,30,80,50,35,70,45,55,25].forEach(s=>{
+    const b=document.createElement('div');b.className='bubble';
+    b.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*95}%;animation-duration:${4+Math.random()*6}s;animation-delay:${Math.random()*4}s;`;
+    wrap.appendChild(b);
+  });
+}
+// ── Vacation popup — plně dynamický, žádné CSS třídy ──────────────────────
+function showVacPopup() {
+  if (document.getElementById('vac-popup')) return; // už je zobrazen
+
+  const popup = document.createElement('div');
+  popup.id = 'vac-popup';
+  popup.style.cssText = [
+    'position:fixed','top:0','left:0','right:0','bottom:0',
+    'z-index:999999',
+    'background:linear-gradient(160deg,#051520 0%,#082840 30%,#083828 60%,#051808 100%)',
+    'display:flex','flex-direction:column','align-items:center','justify-content:center',
+    'text-align:center','padding:40px 28px','cursor:pointer',
+    'font-family:Nunito,system-ui,sans-serif',
+  ].join(';');
+
+  popup.innerHTML = `
+    <div style="font-size:88px;line-height:1;margin-bottom:24px;animation:vpFloat 3s ease-in-out infinite">🏝️</div>
+    <div style="font-family:Comfortaa,cursive;font-size:34px;font-weight:700;color:#fff;line-height:1.2;margin-bottom:16px">
+      Vypni to.<br>Neřeš to.<br>Užívej.
+    </div>
+    <div style="font-size:18px;font-weight:800;color:#00c8f0;line-height:1.4;margin-bottom:36px">
+      Debílku, seš na<br>🏝️ Vakaci!
+    </div>
+    <div style="font-size:14px;color:#5a8faa;font-weight:600">Klepni kamkoliv a zavři tuhle appku 🤙</div>
+    <style>
+      @keyframes vpFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-16px) rotate(3deg)}}
+    </style>
+  `;
+
+  popup.addEventListener('click', () => {
+    popup.remove();
+  });
+
+  document.body.appendChild(popup);
+}
+
+function checkVacationDay() {
+  const td = todayStr();
+  const ent = entries[td];
+  if (ent === 'taken') showVacPopup();
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+(async () => {
+  await DB.open();
+  const [savedE, savedC, savedS] = await Promise.all([DB.get('entries'), DB.get('cfg'), DB.get('sickDays')]);
+  if (savedE) entries = savedE;
+  if (savedC) cfg = {...cfg, ...savedC};
+  if (savedS != null) sickDays = savedS;
+  calY = cfg.year;
+  loadSettingsUI();
+  updateOverview();
+  renderCal();
+  setTimeout(checkVacationDay, 800);
+})();
+</script>
+</body>
+</html>

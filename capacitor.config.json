@@ -1,0 +1,12 @@
+{
+  "appId": "cz.vakace.app",
+  "appName": "Vakace",
+  "webDir": "src",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0d2a42"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

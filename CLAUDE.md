@@ -1,0 +1,100 @@
+# Předání session — Vakace: počítadlo dovolené, APK funguje, další krok Hodiny (11. 12. 2026)
+
+**ČTI JAKO PRVNÍ.** Předávka pro Claude Code, psaná podle skillu `session-handoff`. Kdo předává příště, ať tento dokument PŘEPÍŠE aktuálním stavem.
+
+Stav zdroje ověřen 11. 12. 2026: `src/index.html` = 46 153 B, 873 ř., `node --check` na skriptu OK, `<div>` 141/141. Repo (git) neexistuje; zdroj žije jen v souborech níže a v projektu jako `claude/vakace-index.html`.
+
+---
+
+## Kde to začalo
+Mek (Čech, testuje na reálném Androidu, není vývojář, chce návody „po bodech pro úplné začátečníky“) chtěl počítadlo dovolené. Zaměstnavatel vede dovolenou v **hodinách**, Mek ji chce vidět ve **dnech**, hodiny jen malé v závorce. Vývoj: jednoduchý tracker → mobilní PWA s IndexedDB → tmavý styl Frutiger Aero / Webcore / XP → APK přes Capacitor 6. APK je postavené a běží na Mekově telefonu. Poslední požadavek: kompletní předávka pro Claude Code.
+
+## Pravidla komunikace a vzhledu
+### Komunikace
+1. Jen česky, přímo, věcně. Návody pro Meka krok za krokem (Windows, PowerShell).
+2. Měnit jen to, co Mek zmínil. Odstraněné věci nevracet (viz níže).
+3. Upřímnost před uklidňováním. Když se spletu (stalo se u přepočtu nároku), přiznat to.
+4. Při nejednoznačnosti se zeptat, netipovat. Mek před zápisem do kódu rád odpovídá na krátké otázky s variantami.
+5. Doporučení k ověření: Mek testuje sám na telefonu a posílá screenshoty; číst je pozorně.
+
+### Vzhled (platí napořád)
+- Tmavý večerní Frutiger Aero, skleněné karty, písma Nunito + Comfortaa, CSS proměnné (`--text2 #9ecce0`, `--text3 #5a8faa`, zesvětlené kvůli čitelnosti).
+- Velký kruh (230 px, číslo 72 px) se zbývajícími dny; malý čtvereček/chip s nemocenskou.
+- **Dny primárně, hodiny malé v závorce.** Desetinná **čárka**, max 2 desetinná místa, koncové nuly pryč (`fmtD`).
+- Text popupu na dovolené (doslovně): „Vypni to. Neřeš to. Užívej.“ / „Debílku, seš na 🏝️ Vakaci!“ / „Klepni kamkoliv a zavři tuhle appku 🤙“. Zobrazuje se na dny `taken` včetně dneška.
+- Název aplikace obsahuje emoji palmy (Vakace).
+
+### Co Mek výslovně odstranil (NEVRACET)
+- Půlden dovolené.
+- Nastavení „Upozornit pod X dní“ v UI (pole `si-alert` zůstalo, viz otevřené).
+- Právní info box v Nastavení.
+- **Celé propojení s kalendářem** (export .ics, Google Calendar, Web Share): „necháme to jednoduchým počítadlem“.
+
+## Aplikace — kde co je
+Jednosouborová aplikace (vanilla JS/CSS, bez buildu) zabalená do Capacitor 6 (`@capacitor/core`, `@capacitor/android`, `@capacitor/cli` ^6.0.0). `appId cz.vakace.app`, `appName Vakace`, `webDir src`, `androidScheme https`, `backgroundColor #0d2a42`.
+
+### Soubory v balíčku
+| soubor | popis |
+|---|---|
+| `src/index.html` | NEJNOVĚJŠÍ aplikace (46 153 B, 873 ř.) = `outputs/vakace.html` |
+| `package.json`, `capacitor.config.json`, `README.md` | Capacitor projekt (README je starší, popisuje první postup) |
+| `res-icons/` | ikony palmového ostrova: `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}` (ic_launcher, ic_launcher_round, ic_launcher_foreground), `mipmap-anydpi-v26/ic_launcher*.xml` (adaptivní), `values/ic_launcher_background.xml` (#000000) |
+Mek je už zkopíroval do `android\app\src\main\res\` a potvrdil.
+
+### Struktura `src/index.html`
+- Tři záložky: Přehled (`sc-overview`), Kalendář (`sc-cal`), Nastavení (`sc-settings`). `#app` je obsahuje; `alerts-wrap` je hned pod hlavičkou, pak banner prošlých, kruh, karty, přenesená dovolená, chip nemocenské, progress. Lišta `.tabs` dole.
+- Pole Nastavení: `si-total`, `si-hpd`, `si-year`, `si-carried`, `si-cdead1`, `si-cdead2`, `si-alert`; tlačítko Uložit, export/import/smazat, `s-equiv` (živý přepočet); Uložit i v kalendáři (`saveFromCal`).
+- `cfg` default: `{totalHours:160, hoursPerDay:8, year:<aktuální>, carriedHours:0, carriedDeadline1:'', carriedDeadline2:'', alertDaysBefore:30}`.
+- Úložiště: IndexedDB `vakace-v2`, store `kv` (keyPath `k`), klíče `entries` (`{"RRRR-MM-DD":"taken"|"planned"}`), `cfg`, `sickDays`.
+- Svátky: `easterSunday(y)` (anonymní gregoriánský algoritmus) + pevné dny, `czechHolidays(y)`, `getHolidays(y)` s cache.
+- `todayStr()` používá LOKÁLNÍ čas (dřív UTC, bylo to chyba).
+- `compute()`: `totalD = totalHours/hoursPerDay`, `carriedD = carriedHours/hoursPerDay`; přenesené hodiny propadnou, až když je POSLEDNÍ nastavený termín před dneškem (`carriedExpired`); záznamy se filtrují podle `cfg.year`.
+- `toggleDay(d)`: `taken` když `d <= todayStr()`, jinak `planned`; druhé klepnutí smaže.
+- `updateOverview()`: upozornění na termíny fází přenesené dovolené (v rámci `alertDaysBefore`; červené při ≤ 14 dnech, jinak oranžové), upozornění „vše vyčerpáno“.
+- `showVacPopup()` staví popup dynamicky (inline styly, z-index 999999, `document.body.appendChild`), zavře se klepnutím. Volá se přes `checkVacationDay()` po `setTimeout(..., 800)` na konci Init.
+- `exportData()`: celoobrazovkové okno s `textarea#export-ta` + „Kopírovat do schránky“ + „Zavřít“. `importData()`: FileReader nad JSON `{entries, cfg, sickDays}`.
+- Kalendář varuje, když prohlížený rok ≠ `cfg.year` (`cal-year-warn`).
+
+## Co se rozhodlo a nasadilo
+- **Capacitor APK**, ne čisté PWA: Mek chtěl „plnohodnotnou aplikaci“. Data žijí ve WebView telefonu — **odinstalace APK data smaže**. APK podepsané jiným debug klíčem (jiný počítač) nejde nainstalovat přes staré → před tím zálohovat JSON.
+- **Popup jen dynamicky v JS**: přepínání CSS tříd (`display`/`visibility`/`opacity`) ve WebView nefungovalo (zkoušeno 4×); fungovalo až vytvoření prvku v JS s inline styly. Potvrzeno Mekem („pop up funguje“).
+- **Export JSON přes modální okno s textarea a kopírováním do schránky**: `navigator.share`, data-URI a blob download ve WebView nefungují. Po poslední změně na telefonu NEOVĚŘENO.
+- **Notifikace přes Web Notification API nefungují** v APK → tlačítko odstraněno, upozornění jsou jen uvnitř aplikace (nahoře pod hlavičkou).
+- **`#app` bez `overflow:hidden`**, `.screen` má padding-bottom `calc(var(--tab) + env(safe-area-inset-bottom,0px) + 24px)`.
+- **Výchozí stav: dnes NENÍ dovolená** (Mek chtěl, aby v defaultu nebyla).
+- Referenční čísla zaměstnavatele (testovací data pro kontrolu): hoursPerDay **7,75**; nárok = 194 h letošní + 77,25 h přenesená = **271,25 h**; zbývá 100,75 h = 271,25 − 170,5 h (22 dní × 7,75). Zaměstnavatel přenesené hodiny k 30. 6. nepropadl, proto fáze 2 = 31. 12. 2026. Aplikace ukazovala 20 vyčerpaných dnů (5 taken + 15 planned) → v kalendáři chyběly pravděpodobně 2 dny dovolené.
+
+## Klíčové dokumenty pro další session
+1. `CLAUDE.md` (tento dokument; v projektu `claude/vakace-predani-session.md`).
+2. `src/index.html` (v projektu `claude/vakace-index.html`).
+3. `res-icons/` — ikony.
+4. Vzor formátu předávky: `claude/trener-predani-session.md`, `claude/SKILL-session-handoff.md` v projektu „Aplikace“.
+
+## Běžící stav
+- Procesy na pozadí, naplánované úlohy: žádné.
+- Rozpracovaná práce: žádná. Kód „Hodiny“ nebyl psán.
+- **Dočasné:** prostředí session bylo resetováno, pracovní složka `/home/claude` je prázdná; spolehlivě přežívá jen `/mnt/user-data/outputs/` (`vakace.html`, `vakace-icons-complete.zip`, `vakace-capacitor.zip` = STARÝ index.html, `dovolena.html` a `dovolena-tracker.jsx` = zastaralé rané verze).
+- Mekovo prostředí: Windows, PowerShell (kvůli npm skriptům `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`), projekt `C:\Users\tomho\OneDrive\Plocha\vakace-capacitor\vakace-capacitor` (ZIP se rozbalil o úroveň hlouběji), Android projekt v podsložce `android\`. Android Studio; Gradle 8.2.1 nesnese JBR 21 → nastaven JDK 17 (Eclipse Temurin 17.0.18) v Settings > Build Tools > Gradle. Sestavení: Build > Generate App Bundles or APKs > Generate APKs. Aktualizace: nahradit `src/index.html`, `npx cap sync android`, znovu sestavit, nainstalovat APK.
+- Neznámé: zda je APK v Mekově telefonu stejné jako `src/index.html`.
+
+## Ověření, že všechno sedí
+Spustit nad `src/index.html`:
+- Vytáhnout obsah `<script>` do souboru a `node --check` → bez chyby.
+- Počet `<div` a `</div>` v `<body>`: 141 / 141.
+- Počty značek: `function showVacPopup` = 1; `export-ta` = 2; `exportToGcal`, `requestNotifPermission`, `scheduleNotifCheck`, `halfDaysEnabled` = 0 (správně odstraněno).
+- Mrtvé zbytky (jen CSS / nevolané): `notif-btn` 2, `law-card` 2, `cal-gcal-btn` 2, `function spawnBubbles` 1 (odkazuje na neexistující `#vp-bubbles`, nikdy se nevolá).
+- `getElementById` bez `id` v HTML: pouze `vac-popup` (vzniká dynamicky) a `vp-bubbles` (mrtvý kód).
+- Na telefonu: Přehled ukáže kruh s dny; Kalendář vybere den; na den `taken` vyskočí popup.
+
+## Odložené a otevřené
+- **Nezodpovězená otázka Mekovi:** Mám přidat čtvrtou záložku „Hodiny“ hlídající výkaz zaměstnavatele? Návrh: převod do příštího = převod z minulého + odpracované + omluvené (nemoc × hoursPerDay + dovolená z kalendáře) − fond; zeleně ≥ 0, červeně < 0 s „chybí ti X h“. Mek neodpověděl; **nic nepsat bez potvrzení.** Omezení: měsíční čísla by Mek přepisoval ručně a aplikace nezná pravidla zaměstnavatele.
+- Kontext k Hodinám (Mek: „šéf nás hrotí, abych měl na konci roku v kolonce Převod do příštího období 0 nebo kladné číslo“). Listopad: fond 162,75, odpracováno 152,00, omluvené 7,75, rozdíl −3,00, převod 12,00 → 9,00 (svátek 17. 11. se nezapočetl). Prosinec: fond 178,25 (23 × 7,75), odpracováno 112,00, omluvené 15,50, převod z minula 9,00. Scénář 9.–10. 12. nemoc + 28.–30. 12. dovolená: součet 166,25, rozdíl −12,00, **převod do příštího = −3,00 h**; kdyby systém započetl svátky 24./25. 12. (15,50 h), vyjde +12,50 h. Předpoklad: nemoc se píše jako 7,75 h jako dovolená. Řešení: 3 h navíc (ne přesčas) nebo zjistit u mzdové, proč svátky nezapočítává.
+- **Systémové notifikace** (horní lišta, cca 2× měsíc + připomenutí termínu) nikdy nedoručeny; vyžaduje `@capacitor/local-notifications`. Mek je původně chtěl.
+- **Export JSON** na telefonu neověřen; správně přes Capacitor Filesystem + Share.
+- **Písma** Nunito/Comfortaa jdou z Google Fonts CDN → offline spadnou na systémová (konflikt s „funguje offline“). Zabalit lokálně.
+- **Mrtvý kód k úklidu:** `spawnBubbles`, CSS `.notif-btn`, `.cal-gcal-btn`, `.law-card`.
+- **Přechod roku 2027:** žádný automatický přenos; Mek musí ručně změnit rok a zadat přenesené hodiny a termíny.
+- Pole `si-alert` (alertDaysBefore) v UI dál existuje, přestože Mek „Upozornit pod X dní“ nechápal; případně ověřit, zda je ještě viditelné.
+
+## Kde pokračovat
+Zeptat se Meka, jestli chce čtvrtou záložku „Hodiny“ (hlídání převodu do příštího období), a bez jeho odpovědi nic neprogramovat.
